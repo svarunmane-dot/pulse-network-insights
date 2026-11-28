@@ -12,3 +12,4 @@
 - [ ] IPAM Turn 3: licensing design; downloadable app requires a separate supported packaging environment
 - [x] IPAM accounts: email-only profile data confirmed
 - [ ] Assign confirmed owner's email as IPAM administrator
+- [ ] Social IPAM sign-in: provider setup failed with service error; email sign-in remains available

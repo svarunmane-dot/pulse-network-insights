@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AcademyRouteImport } from './routes/academy'
 import { Route as ApPlanningRouteImport } from './routes/ap-planning'
@@ -24,6 +25,7 @@ import { Route as DnsLookupRouteImport } from './routes/dns-lookup'
 import { Route as DnslookupRouteImport } from './routes/dnslookup'
 import { Route as GlobalRouteImport } from './routes/global'
 import { Route as HomeWifiRouteImport } from './routes/home-wifi'
+import { Route as IpamRouteImport } from './routes/ipam'
 import { Route as MonitoringRouteImport } from './routes/monitoring'
 import { Route as NetworkDiagramRouteImport } from './routes/network-diagram'
 import { Route as PasswordGeneratorRouteImport } from './routes/password-generator'
@@ -44,6 +46,8 @@ import { Route as TracerouteRouteImport } from './routes/traceroute'
 import { Route as TroubleshootingRouteImport } from './routes/troubleshooting'
 import { Route as WhoisipRouteImport } from './routes/whoisip'
 import { Route as WhoseIpRouteImport } from './routes/whose-ip'
+import { Route as AuthenticatedIpamAdminRouteImport } from './routes/_authenticated/ipam-admin'
+import { Route as AuthenticatedIpamWorkspaceRouteImport } from './routes/_authenticated/ipam-workspace'
 import { Route as AcademyIndexRouteImport } from './routes/academy.index'
 import { Route as AcademyCidrNotationRouteImport } from './routes/academy.cidr-notation'
 import { Route as AcademyInterVlanRoutingRouteImport } from './routes/academy.inter-vlan-routing'
@@ -93,6 +97,10 @@ const IndexRoute = IndexRouteImport.update({
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -158,6 +166,11 @@ const GlobalRoute = GlobalRouteImport.update({
 const HomeWifiRoute = HomeWifiRouteImport.update({
   id: '/home-wifi',
   path: '/home-wifi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IpamRoute = IpamRouteImport.update({
+  id: '/ipam',
+  path: '/ipam',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MonitoringRoute = MonitoringRouteImport.update({
@@ -260,6 +273,17 @@ const WhoseIpRoute = WhoseIpRouteImport.update({
   path: '/whose-ip',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedIpamAdminRoute = AuthenticatedIpamAdminRouteImport.update({
+  id: '/ipam-admin',
+  path: '/ipam-admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedIpamWorkspaceRoute =
+  AuthenticatedIpamWorkspaceRouteImport.update({
+    id: '/ipam-workspace',
+    path: '/ipam-workspace',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AcademyIndexRoute = AcademyIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -484,6 +508,7 @@ export interface FileRoutesByFullPath {
   '/dnslookup': typeof DnslookupRoute
   '/global': typeof GlobalRoute
   '/home-wifi': typeof HomeWifiRoute
+  '/ipam': typeof IpamRoute
   '/monitoring': typeof MonitoringRoute
   '/network-diagram': typeof NetworkDiagramRoute
   '/password-generator': typeof PasswordGeneratorRoute
@@ -504,6 +529,8 @@ export interface FileRoutesByFullPath {
   '/troubleshooting': typeof TroubleshootingRoute
   '/whoisip': typeof WhoisipRoute
   '/whose-ip': typeof WhoseIpRoute
+  '/ipam-admin': typeof AuthenticatedIpamAdminRoute
+  '/ipam-workspace': typeof AuthenticatedIpamWorkspaceRoute
   '/academy/cidr-notation': typeof AcademyCidrNotationRoute
   '/academy/inter-vlan-routing': typeof AcademyInterVlanRoutingRoute
   '/academy/ip-addressing': typeof AcademyIpAddressingRoute
@@ -560,6 +587,7 @@ export interface FileRoutesByTo {
   '/dnslookup': typeof DnslookupRoute
   '/global': typeof GlobalRoute
   '/home-wifi': typeof HomeWifiRoute
+  '/ipam': typeof IpamRoute
   '/monitoring': typeof MonitoringRoute
   '/network-diagram': typeof NetworkDiagramRoute
   '/password-generator': typeof PasswordGeneratorRoute
@@ -579,6 +607,8 @@ export interface FileRoutesByTo {
   '/troubleshooting': typeof TroubleshootingRoute
   '/whoisip': typeof WhoisipRoute
   '/whose-ip': typeof WhoseIpRoute
+  '/ipam-admin': typeof AuthenticatedIpamAdminRoute
+  '/ipam-workspace': typeof AuthenticatedIpamWorkspaceRoute
   '/academy/cidr-notation': typeof AcademyCidrNotationRoute
   '/academy/inter-vlan-routing': typeof AcademyInterVlanRoutingRoute
   '/academy/ip-addressing': typeof AcademyIpAddressingRoute
@@ -623,6 +653,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/academy': typeof AcademyRouteWithChildren
@@ -637,6 +668,7 @@ export interface FileRoutesById {
   '/dnslookup': typeof DnslookupRoute
   '/global': typeof GlobalRoute
   '/home-wifi': typeof HomeWifiRoute
+  '/ipam': typeof IpamRoute
   '/monitoring': typeof MonitoringRoute
   '/network-diagram': typeof NetworkDiagramRoute
   '/password-generator': typeof PasswordGeneratorRoute
@@ -657,6 +689,8 @@ export interface FileRoutesById {
   '/troubleshooting': typeof TroubleshootingRoute
   '/whoisip': typeof WhoisipRoute
   '/whose-ip': typeof WhoseIpRoute
+  '/_authenticated/ipam-admin': typeof AuthenticatedIpamAdminRoute
+  '/_authenticated/ipam-workspace': typeof AuthenticatedIpamWorkspaceRoute
   '/academy/cidr-notation': typeof AcademyCidrNotationRoute
   '/academy/inter-vlan-routing': typeof AcademyInterVlanRoutingRoute
   '/academy/ip-addressing': typeof AcademyIpAddressingRoute
@@ -716,6 +750,7 @@ export interface FileRouteTypes {
     | '/dnslookup'
     | '/global'
     | '/home-wifi'
+    | '/ipam'
     | '/monitoring'
     | '/network-diagram'
     | '/password-generator'
@@ -736,6 +771,8 @@ export interface FileRouteTypes {
     | '/troubleshooting'
     | '/whoisip'
     | '/whose-ip'
+    | '/ipam-admin'
+    | '/ipam-workspace'
     | '/academy/cidr-notation'
     | '/academy/inter-vlan-routing'
     | '/academy/ip-addressing'
@@ -792,6 +829,7 @@ export interface FileRouteTypes {
     | '/dnslookup'
     | '/global'
     | '/home-wifi'
+    | '/ipam'
     | '/monitoring'
     | '/network-diagram'
     | '/password-generator'
@@ -811,6 +849,8 @@ export interface FileRouteTypes {
     | '/troubleshooting'
     | '/whoisip'
     | '/whose-ip'
+    | '/ipam-admin'
+    | '/ipam-workspace'
     | '/academy/cidr-notation'
     | '/academy/inter-vlan-routing'
     | '/academy/ip-addressing'
@@ -854,6 +894,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/$'
     | '/about'
     | '/academy'
@@ -868,6 +909,7 @@ export interface FileRouteTypes {
     | '/dnslookup'
     | '/global'
     | '/home-wifi'
+    | '/ipam'
     | '/monitoring'
     | '/network-diagram'
     | '/password-generator'
@@ -888,6 +930,8 @@ export interface FileRouteTypes {
     | '/troubleshooting'
     | '/whoisip'
     | '/whose-ip'
+    | '/_authenticated/ipam-admin'
+    | '/_authenticated/ipam-workspace'
     | '/academy/cidr-notation'
     | '/academy/inter-vlan-routing'
     | '/academy/ip-addressing'
@@ -932,6 +976,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   AboutRoute: typeof AboutRoute
   AcademyRoute: typeof AcademyRouteWithChildren
@@ -946,6 +991,7 @@ export interface RootRouteChildren {
   DnslookupRoute: typeof DnslookupRoute
   GlobalRoute: typeof GlobalRoute
   HomeWifiRoute: typeof HomeWifiRoute
+  IpamRoute: typeof IpamRoute
   MonitoringRoute: typeof MonitoringRoute
   NetworkDiagramRoute: typeof NetworkDiagramRoute
   PasswordGeneratorRoute: typeof PasswordGeneratorRoute
@@ -984,6 +1030,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -1075,6 +1128,13 @@ declare module '@tanstack/react-router' {
       path: '/home-wifi'
       fullPath: '/home-wifi'
       preLoaderRoute: typeof HomeWifiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ipam': {
+      id: '/ipam'
+      path: '/ipam'
+      fullPath: '/ipam'
+      preLoaderRoute: typeof IpamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/monitoring': {
@@ -1216,6 +1276,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/whose-ip'
       preLoaderRoute: typeof WhoseIpRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/ipam-admin': {
+      id: '/_authenticated/ipam-admin'
+      path: '/ipam-admin'
+      fullPath: '/ipam-admin'
+      preLoaderRoute: typeof AuthenticatedIpamAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ipam-workspace': {
+      id: '/_authenticated/ipam-workspace'
+      path: '/ipam-workspace'
+      fullPath: '/ipam-workspace'
+      preLoaderRoute: typeof AuthenticatedIpamWorkspaceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/academy/': {
       id: '/academy/'
@@ -1500,6 +1574,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedIpamAdminRoute: typeof AuthenticatedIpamAdminRoute
+  AuthenticatedIpamWorkspaceRoute: typeof AuthenticatedIpamWorkspaceRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedIpamAdminRoute: AuthenticatedIpamAdminRoute,
+  AuthenticatedIpamWorkspaceRoute: AuthenticatedIpamWorkspaceRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 interface AcademyRouteChildren {
   AcademyCidrNotationRoute: typeof AcademyCidrNotationRoute
   AcademyInterVlanRoutingRoute: typeof AcademyInterVlanRoutingRoute
@@ -1597,6 +1684,7 @@ const PracticeRouteWithChildren = PracticeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   AboutRoute: AboutRoute,
   AcademyRoute: AcademyRouteWithChildren,
@@ -1611,6 +1699,7 @@ const rootRouteChildren: RootRouteChildren = {
   DnslookupRoute: DnslookupRoute,
   GlobalRoute: GlobalRoute,
   HomeWifiRoute: HomeWifiRoute,
+  IpamRoute: IpamRoute,
   MonitoringRoute: MonitoringRoute,
   NetworkDiagramRoute: NetworkDiagramRoute,
   PasswordGeneratorRoute: PasswordGeneratorRoute,

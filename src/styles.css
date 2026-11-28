@@ -468,3 +468,26 @@ pre { overflow-x: auto; }
   --color-practice-text: var(--practice-text);
   --color-practice-dim: var(--practice-dim);
 }
+
+/* IPAM inherits Pulse's palette without changing public tool styles. */
+.ipam-theme {
+  --background: var(--pulse-bg);
+  --foreground: var(--pulse-text);
+  --card: var(--pulse-surface);
+  --card-foreground: var(--pulse-text);
+  --primary: var(--pulse-green);
+  --primary-foreground: var(--pulse-bg);
+  --secondary: var(--pulse-surface);
+  --secondary-foreground: var(--pulse-text-sec);
+  --muted: var(--pulse-surface-deep);
+  --muted-foreground: var(--pulse-text-muted);
+  --accent: var(--pulse-surface);
+  --accent-foreground: var(--pulse-text);
+  --border: var(--pulse-border);
+  --input: var(--pulse-border);
+  --ring: var(--pulse-green);
+  --destructive: var(--pulse-red);
+  color: var(--foreground);
+  background: var(--background);
+  min-height: 65vh;
+}
