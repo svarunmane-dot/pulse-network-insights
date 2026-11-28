@@ -14,6 +14,161 @@ export type Database = {
   }
   public: {
     Tables: {
+      ipam_admin_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: number
+          subject_id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: never
+          subject_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: never
+          subject_id?: string
+        }
+        Relationships: []
+      }
+      ipam_allocations: {
+        Row: {
+          address: unknown
+          created_at: string
+          hostname: string
+          id: string
+          notes: string
+          status: string
+          subnet_id: string
+          user_id: string
+        }
+        Insert: {
+          address: unknown
+          created_at?: string
+          hostname?: string
+          id?: string
+          notes?: string
+          status?: string
+          subnet_id: string
+          user_id?: string
+        }
+        Update: {
+          address?: unknown
+          created_at?: string
+          hostname?: string
+          id?: string
+          notes?: string
+          status?: string
+          subnet_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipam_allocations_subnet_id_fkey"
+            columns: ["subnet_id"]
+            isOneToOne: false
+            referencedRelation: "ipam_subnets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipam_memberships: {
+        Row: {
+          active_session_id: string | null
+          created_at: string
+          email: string
+          paid_until: string | null
+          previous_status: string
+          session_started_at: string | null
+          status: string
+          trial_ends_at: string
+          trial_started_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active_session_id?: string | null
+          created_at?: string
+          email: string
+          paid_until?: string | null
+          previous_status?: string
+          session_started_at?: string | null
+          status?: string
+          trial_ends_at?: string
+          trial_started_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active_session_id?: string | null
+          created_at?: string
+          email?: string
+          paid_until?: string | null
+          previous_status?: string
+          session_started_at?: string | null
+          status?: string
+          trial_ends_at?: string
+          trial_started_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ipam_roles: {
+        Row: {
+          role: string
+          user_id: string
+        }
+        Insert: {
+          role?: string
+          user_id: string
+        }
+        Update: {
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ipam_subnets: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          network: unknown
+          notes: string
+          site: string
+          user_id: string
+          vlan: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          network: unknown
+          notes?: string
+          site?: string
+          user_id?: string
+          vlan?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          network?: unknown
+          notes?: string
+          site?: string
+          user_id?: string
+          vlan?: number | null
+        }
+        Relationships: []
+      }
       monitor_checks: {
         Row: {
           checked_at: string
@@ -345,6 +500,37 @@ export type Database = {
         }
         Returns: boolean
       }
+      ipam_access_status: { Args: never; Returns: Json }
+      ipam_admin_list: {
+        Args: never
+        Returns: {
+          active_session_id: string | null
+          created_at: string
+          email: string
+          paid_until: string | null
+          previous_status: string
+          session_started_at: string | null
+          status: string
+          trial_ends_at: string
+          trial_started_at: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "ipam_memberships"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      ipam_admin_set_access: {
+        Args: { action: string; target: string; until_at?: string }
+        Returns: undefined
+      }
+      ipam_claim_session: { Args: never; Returns: Json }
+      ipam_has_access: { Args: never; Returns: boolean }
+      ipam_is_admin: { Args: never; Returns: boolean }
+      ipam_session_valid: { Args: never; Returns: boolean }
       record_site_hit: { Args: { _visitor_hash: string }; Returns: undefined }
     }
     Enums: {

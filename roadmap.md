@@ -5,3 +5,10 @@
 - [x] Troubleshooting Cookbook (/troubleshooting): 100 Cisco IOS/IOS-XE records imported, search/filters/problem/quick views verified; NOT published — awaiting user approval per handover
 - [x] Header navigation: grouped desktop dropdowns and matching mobile collapsible sections
 - [x] Homepage speed test: shared thresholds, corrected ping/jitter, manual start, and compact results
+- [ ] IPAM Turn 1: isolated access/trial/session schema and authorization
+- [ ] IPAM Turn 1: account entry and admin controls, verified against live backend
+- [ ] IPAM administrator authorization: waiting for owner's email confirmation
+- [ ] IPAM Turn 2: subnet and allocation workspace (future milestone)
+- [ ] IPAM Turn 3: licensing design; downloadable app requires a separate supported packaging environment
+- [x] IPAM accounts: email-only profile data confirmed
+- [ ] Assign confirmed owner's email as IPAM administrator
