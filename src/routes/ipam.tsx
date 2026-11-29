@@ -62,7 +62,7 @@ function IpamEntry() {
         }}>
           <h2 className="text-xl font-semibold">{mode === "signin" ? "Sign in to IPAM" : "Create your IPAM account"}</h2>
           <label className="block space-y-2"><span>Email</span><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="block space-y-2"><span>Password</span><Input type="password" minLength={12} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="block space-y-2"><span>Password</span><Input type="password" minLength={mode === "signup" ? 12 : 8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <Button disabled={busy || identity.isPending} className="w-full">{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</Button>
           <Button type="button" variant="link" disabled={busy} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setMessage(""); }}>{mode === "signin" ? "Create an account" : "Already registered? Sign in"}</Button>
         </form>}

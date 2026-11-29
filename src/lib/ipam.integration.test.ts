@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createHmac, randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+// Explicit integration test: uses disposable confirmed accounts only; never
+// changes production auth configuration, existing accounts, or managed tables.
+function required(name: string) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required for live IPAM integration tests`);
+  return value;
+}
+function client(key: string) {
+  return createClient<Database>(required("SUPABASE_URL"), key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => {
+      const headers = new Headers(init?.headers);
+      if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+      headers.set("apikey", key);
+      return fetch(input, { ...init, headers });
+    } },
+  });
+}
+const admin = client(required("SUPABASE_SERVICE_ROLE_KEY"));
+type Fixture = { user: SupabaseClient<Database>; id: string; email: string; password: string };
+async function withAccount(run: (fixture: Fixture) => Promise<void>) {
+  const email = `ipam-integration-${randomUUID()}@example.com`;
+  const password = `${randomUUID()}-Aa1!`;
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  assert.equal(created.error, null);
+  const id = created.data.user?.id;
+  assert.ok(id);
+  const user = client(required("SUPABASE_PUBLISHABLE_KEY"));
+  try {
+    const signed = await user.auth.signInWithPassword({ email, password });
+    assert.equal(signed.error, null);
+    const claimed = await user.rpc("ipam_claim_session");
+    assert.equal(claimed.error, null);
+    assert.deepEqual(claimed.data, { accepted: true });
+    await run({ user, id, email, password });
+  } finally {
+    await admin.from("ipam_admin_audit").delete().eq("actor_id", id);
+    await admin.from("ipam_subnets").delete().eq("user_id", id);
+    await admin.from("ipam_roles").delete().eq("user_id", id);
+    await admin.from("ipam_memberships").delete().eq("user_id", id);
+    await admin.auth.admin.deleteUser(id);
+  }
+}
+async function status(user: SupabaseClient<Database>) {
+  const result = await user.rpc("ipam_access_status");
+  assert.equal(result.error, null);
+  assert.ok(result.data && typeof result.data === "object" && !Array.isArray(result.data));
+  return result.data;
+}
+function totp(secret: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, value = 0;
+  const bytes: number[] = [];
+  for (const char of secret.toUpperCase().replace(/=+$/, "")) {
+    const digit = alphabet.indexOf(char);
+    assert.ok(digit >= 0);
+    value = (value << 5) | digit; bits += 5;
+    if (bits >= 8) { bits -= 8; bytes.push((value >>> bits) & 255); }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const hash = createHmac("sha1", Buffer.from(bytes)).update(counter).digest();
+  const tail = hash[19]; assert.notEqual(tail, undefined);
+  const offset = (tail ?? 0) & 15;
+  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
+
+test("IPAM trial is available immediately and lasts exactly seven days", async () => withAccount(async ({ user, id }) => {
+  const row = await admin.from("ipam_memberships").select("trial_started_at,trial_ends_at").eq("user_id", id).single();
+  assert.equal(row.error, null); assert.ok(row.data);
+  assert.equal((Date.parse(row.data.trial_ends_at) - Date.parse(row.data.trial_started_at)) / 86400000, 7);
+  assert.equal((await status(user))["hasAccess"], true);
+}));
+
+test("expired trials deny private IPAM data", async () => withAccount(async ({ user, id }) => {
+  const inserted = await user.from("ipam_subnets").insert({ name: "Trial subnet", network: "10.210.0.0/24" });
+  assert.equal(inserted.error, null);
+  const changed = await admin.from("ipam_memberships").update({ trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("user_id", id);
+  assert.equal(changed.error, null);
+  assert.equal((await status(user))["hasAccess"], false);
+  const rows = await user.from("ipam_subnets").select("id");
+  assert.equal(rows.error, null); assert.deepEqual(rows.data, []);
+}));
+
+test("one active session: a new login invalidates the previous IPAM session", async () => withAccount(async ({ user, email, password }) => {
+  const second = client(required("SUPABASE_PUBLISHABLE_KEY"));
+  assert.equal((await second.auth.signInWithPassword({ email, password })).error, null);
+  assert.equal((await second.rpc("ipam_claim_session")).error, null);
+  assert.equal((await status(second))["hasAccess"], true);
+  assert.equal((await status(user))["hasAccess"], false);
+  const old = await user.rpc("ipam_claim_session");
+  assert.equal(old.error, null);
+  assert.deepEqual(old.data, { accepted: false, reason: "session_replaced" });
+}));
+
+test("users cannot grant roles or extend their own trial", async () => withAccount(async ({ user, id }) => {
+  assert.ok((await user.from("ipam_roles").insert({ user_id: id })).error);
+  assert.ok((await user.from("ipam_memberships").update({ trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString() }).eq("user_id", id)).error);
+  assert.ok((await user.rpc("ipam_admin_set_access", { target: id, action: "paid" })).error);
+}));
+
+test("IPAM subnets remain private to their owner", async () => withAccount(async ({ user }) => withAccount(async ({ user: other }) => {
+  assert.equal((await other.from("ipam_subnets").insert({ name: "Private", network: "10.211.0.0/24" })).error, null);
+  const rows = await user.from("ipam_subnets").select("id");
+  assert.equal(rows.error, null); assert.deepEqual(rows.data, []);
+})));
+
+test("allocations must be host addresses inside the owned subnet", async () => withAccount(async ({ user }) => {
+  const subnet = await user.from("ipam_subnets").insert({ name: "Allocation test", network: "10.212.0.0/24" }).select("id").single();
+  assert.equal(subnet.error, null); assert.ok(subnet.data);
+  assert.equal((await user.from("ipam_allocations").insert({ subnet_id: subnet.data.id, address: "10.212.0.20" })).error, null);
+  assert.ok((await user.from("ipam_allocations").insert({ subnet_id: subnet.data.id, address: "10.213.0.20" })).error);
+  assert.ok((await user.from("ipam_allocations").insert({ subnet_id: subnet.data.id, address: "10.212.0.0/24" })).error);
+}));
+
+test("admin controls require two-factor verification and activate, block, unblock and revoke access", async () => withAccount(async ({ user, id }) => withAccount(async ({ user: targetUser, id: target }) => {
+  assert.ok((await user.rpc("ipam_admin_list")).error);
+  assert.equal((await admin.from("ipam_roles").insert({ user_id: id })).error, null);
+  assert.equal((await status(user))["hasAccess"], false);
+  assert.ok((await user.rpc("ipam_admin_list")).error);
+  const factor = await user.auth.mfa.enroll({ factorType: "totp" });
+  assert.equal(factor.error, null); assert.ok(factor.data);
+  const verified = await user.auth.mfa.challengeAndVerify({ factorId: factor.data.id, code: totp(factor.data.totp.secret) });
+  assert.equal(verified.error, null);
+  assert.equal((await user.rpc("ipam_admin_list")).error, null);
+  assert.equal((await user.rpc("ipam_admin_set_access", { target, action: "paid" })).error, null);
+  assert.equal((await status(targetUser))["status"], "paid");
+  assert.equal((await status(targetUser))["hasAccess"], true);
+  assert.equal((await user.rpc("ipam_admin_set_access", { target, action: "blocked" })).error, null);
+  assert.equal((await status(targetUser))["hasAccess"], false);
+  assert.equal((await user.rpc("ipam_admin_set_access", { target, action: "resume" })).error, null);
+  assert.equal((await status(targetUser))["status"], "paid");
+  assert.equal((await targetUser.rpc("ipam_claim_session")).data && (await status(targetUser))["hasAccess"], false, "Unblock does not restore a revoked session");
+  assert.equal((await user.rpc("ipam_admin_set_access", { target, action: "revoke-session" })).error, null);
+  const audit = await user.from("ipam_admin_audit").select("action").eq("subject_id", target);
+  assert.equal(audit.error, null);
+  assert.deepEqual(audit.data?.map((a) => a.action).sort(), ["blocked", "paid", "resume", "revoke-session"]);
+})));

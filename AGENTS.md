@@ -1,7 +1,8 @@
 # Project architecture rules
 
 - Keep shared header navigation destinations and descriptions in one data structure so desktop and mobile menus remain identical.
-- Keep homepage speed quality bands and use-case requirements in the shared thresholds module so analysis, badges, and FAQs cannot drift.- Keep IPAM roles, memberships, trial checks and single-session authorization isolated from existing monitoring; IPAM access must be enforced by database RLS and protected RPCs, not UI state.
+- Keep homepage speed quality bands and use-case requirements in the shared thresholds module so analysis, badges, and FAQs cannot drift.
+- Keep IPAM roles, memberships, trial checks and single-session authorization isolated from existing monitoring; IPAM access must be enforced by database RLS and protected RPCs, not UI state.
 - Claim IPAM sessions using verified auth session IDs and authoritative session creation timestamps; older sessions must never reclaim access from a newer login.
 - IPAM administrator mutations require an IPAM-specific role, current session and AAL2 verification; retain append-only action records.
 - Keep IPAM authentication on a public entry page and private workspace/admin pages under the authenticated layout; protected RPCs are never called from public loaders.

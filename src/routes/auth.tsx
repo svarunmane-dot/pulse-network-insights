@@ -1,9 +1,11 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>) => ({ ipam: search["ipam"] === true || search["ipam"] === "true" }),
+  beforeLoad: ({ search }) => { if (search.ipam) throw redirect({ to: "/ipam" }); },
   head: () => ({
     meta: [
       { title: "Sign In — Pulse Speed" },
@@ -12,6 +14,10 @@ export const Route = createFileRoute("/auth")({
         content: "Sign in to Pulse Speed.",
       },
       { name: "robots", content: "noindex, follow" },
+      { property: "og:title", content: "Sign In — Pulse Speed" },
+      { property: "og:description", content: "Sign in to your Pulse Speed account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [{ rel: "canonical", href: "https://pulse-speed.com/auth" }],
   }),

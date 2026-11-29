@@ -22,6 +22,13 @@
       "when": 1795860788821,
       "tag": "0002_ipam_access_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795955049638,
+      "tag": "0003_ipam_security_hardening",
+      "breakpoints": true
     }
   ]
 }

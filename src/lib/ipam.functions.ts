@@ -43,7 +43,7 @@ export const setIpamAccess = createServerFn({ method: "POST" })
     const identity = await context.supabase.auth.getUser();
     if (identity.error || identity.data.user?.id !== context.userId) throw new Error("Please sign in again.");
     const { error } = await context.supabase.rpc("ipam_admin_set_access", {
-      target: data.userId, action: data.action, until_at: data.paidUntil ?? undefined,
+      target: data.userId, action: data.action, ...(data.paidUntil ? { until_at: data.paidUntil } : {}),
     });
     if (error) throw new Error("Access could not be changed. Check administrator verification and the expiry date.");
     return { ok: true };
