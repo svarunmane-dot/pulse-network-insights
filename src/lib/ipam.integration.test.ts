@@ -101,7 +101,9 @@ test("one active session: a new login invalidates the previous IPAM session", as
 
 test("users cannot grant roles or extend their own trial", async () => withAccount(async ({ user, id }) => {
   assert.ok((await user.from("ipam_roles").insert({ user_id: id })).error);
-  assert.ok((await user.from("ipam_memberships").update({ trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString() }).eq("user_id", id)).error);
+  const before = await status(user);
+  await user.from("ipam_memberships").update({ trial_ends_at: new Date(Date.now() + 100 * 86400000).toISOString() }).eq("user_id", id);
+  assert.equal((await status(user))["trialEndsAt"], before["trialEndsAt"], "No UPDATE policy may silently affect zero rows, but must never extend the trial");
   assert.ok((await user.rpc("ipam_admin_set_access", { target: id, action: "paid" })).error);
 }));
 
