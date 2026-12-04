@@ -6,3 +6,4 @@
 - Claim IPAM sessions using verified auth session IDs and authoritative session creation timestamps; older sessions must never reclaim access from a newer login.
 - IPAM administrator mutations require an IPAM-specific role, current session and AAL2 verification; retain append-only action records.
 - Keep IPAM authentication on a public entry page and private workspace/admin pages under the authenticated layout; protected RPCs are never called from public loaders.
+- Keep IPAM subnet/address parsing in a browser-safe shared module and persistence in authenticated server functions using the caller's RLS client; this preserves identical validation without bypassing trial or session checks.

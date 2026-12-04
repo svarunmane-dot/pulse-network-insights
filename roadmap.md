@@ -12,6 +12,8 @@
 - [x] Assign confirmed owner's email as IPAM administrator
 - [ ] Social IPAM sign-in: provider setup failed with service error; email sign-in remains available
 
-Planned later milestones (not part of Turn 1):
-- Turn 2: subnet and allocation workspace
+Current milestone:
+- [x] IPAM Turn 2: subnet and allocation workspace, search, editing and deletion; verified with signed-in accounts on desktop/mobile and 13 passing validation/security tests
+
+Planned later milestones:
 - Turn 3: licensing design; downloadable app requires a separate supported packaging environment
