@@ -29,6 +29,13 @@
       "when": 1795955049638,
       "tag": "0003_ipam_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796463821298,
+      "tag": "0004_ipam_licenses",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Plus, Pencil, Trash2, Search, Network, ArrowLeft } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, Network, ArrowLeft, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,6 +37,15 @@ function Workspace() {
   const allocated = data.allocations.filter(a => a.subnetId === selectedId).length;
   const stats = selected ? capacity(selected.network, allocated) : null;
   function open(value: Editor) { setError(''); setEditor(value); }
+  function exportBackup() {
+    const backup = { app: 'Pulse Speed IPAM', exportedAt: new Date().toISOString(), subnets: data.subnets, allocations: data.allocations };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = `pulse-speed-ipam-${backup.exportedAt.slice(0, 10)}.json`;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setNotice('Backup downloaded.');
+  }
   async function refresh(message: string) { await client.invalidateQueries({ queryKey: ['ipam', 'workspace'] }); setNotice(message); }
   return <div className="border-t border-border py-6">
     <div className="mb-6 grid grid-cols-3 divide-x divide-border border-b border-border pb-6">
@@ -44,7 +53,7 @@ function Workspace() {
     </div>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-center gap-3">{selected && <Button variant="ghost" size="icon" aria-label="Back to subnets" title="Back to subnets" onClick={() => { setSelectedId(null); setSearch(''); }}><ArrowLeft /></Button>}<div><h2 className="break-words text-xl font-semibold">{selected ? selected.name : 'Your subnets'}</h2>{selected && <p className="mt-1 break-all font-mono text-sm text-muted-foreground">{selected.network}</p>}</div></div>
-      <Button onClick={() => open(selected ? { kind: 'address', subnetId: selected.id } : { kind: 'subnet' })}><Plus size={16} />{selected ? 'Allocate address' : 'Add subnet'}</Button>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!data.subnets.length} onClick={exportBackup}><Download size={16} />Export backup</Button><Button onClick={() => open(selected ? { kind: 'address', subnetId: selected.id } : { kind: 'subnet' })}><Plus size={16} />{selected ? 'Allocate address' : 'Add subnet'}</Button></div>
     </div>
     {selected && stats && <div className="mt-5 border-y border-border py-4"><div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span><strong>{allocated}</strong> allocated</span><span><strong>{stats.total}</strong> total addresses</span><span className="text-muted-foreground">{selected.site || 'No site'}{selected.vlan !== null ? ` · VLAN ${selected.vlan}` : ''}</span></div>{selected.notes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{selected.notes}</p>}</div>}
     <div className="relative my-5 max-w-md"><Search className="absolute left-3 top-3 text-muted-foreground" size={16} /><Input aria-label={selected ? 'Search addresses' : 'Search subnets'} placeholder={selected ? 'Search addresses, hostnames, status…' : 'Search networks, sites, VLANs…'} className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>

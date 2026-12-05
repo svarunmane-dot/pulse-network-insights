@@ -22,6 +22,7 @@ export type Database = {
           id: number
           subject_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id: string
@@ -49,6 +50,7 @@ export type Database = {
           subnet_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address: unknown
           created_at?: string
@@ -79,6 +81,40 @@ export type Database = {
           },
         ]
       }
+      ipam_licenses: {
+        Row: {
+          email: string
+          id: string
+          issued_at: string
+          issued_by: string
+          paid_until: string | null
+          redeemed_at: string | null
+          revoked_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          id?: string
+          issued_at?: string
+          issued_by: string
+          paid_until?: string | null
+          redeemed_at?: string | null
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          email?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string
+          paid_until?: string | null
+          redeemed_at?: string | null
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       ipam_memberships: {
         Row: {
           active_session_id: string | null
@@ -93,6 +129,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active_session_id?: string | null
           created_at?: string
@@ -126,6 +163,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           role?: string
           user_id: string
@@ -147,6 +185,7 @@ export type Database = {
           user_id: string
           vlan: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -178,6 +217,7 @@ export type Database = {
           monitor_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           checked_at?: string
           error?: string | null
@@ -214,6 +254,7 @@ export type Database = {
           monitor_id: string
           to_status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error?: string | null
@@ -249,18 +290,19 @@ export type Database = {
           created_at: string
           explanation: string
           id: string
-          options: Json
+          options: NonNullable<Json>
           question_text: string
           topic: string | null
           topic_order: number | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           correct_option: string
           created_at?: string
           explanation: string
           id?: string
-          options: Json
+          options: NonNullable<Json>
           question_text: string
           topic?: string | null
           topic_order?: number | null
@@ -271,7 +313,7 @@ export type Database = {
           created_at?: string
           explanation?: string
           id?: string
-          options?: Json
+          options?: NonNullable<Json>
           question_text?: string
           topic?: string | null
           topic_order?: number | null
@@ -284,6 +326,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -301,6 +344,7 @@ export type Database = {
           day: string
           hits: number
         }
+        ComputedFields: never
         Insert: {
           day: string
           hits?: number
@@ -317,6 +361,7 @@ export type Database = {
           day: string
           visitor_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day: string
@@ -337,6 +382,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           max_monitors?: number
@@ -360,6 +406,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -392,6 +439,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -434,7 +482,7 @@ export type Database = {
     }
     Functions: {
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -453,7 +501,7 @@ export type Database = {
           created_at: string
           explanation: string
           id: string
-          options: Json
+          options: NonNullable<Json>
           question_text: string
           topic: string | null
           topic_order: number | null
@@ -473,7 +521,7 @@ export type Database = {
           created_at: string
           explanation: string
           id: string
-          options: Json
+          options: NonNullable<Json>
           question_text: string
           topic: string | null
           topic_order: number | null
@@ -485,7 +533,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      get_site_stats: { Args: never; Returns: Json }
+      get_site_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_user_limits: {
         Args: { _user_id: string }
         Returns: {
@@ -500,9 +548,32 @@ export type Database = {
         }
         Returns: boolean
       }
-      ipam_access_status: { Args: never; Returns: Json }
+      ipam_access_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      ipam_admin_issue_license: {
+        Args: { target: string; until_at?: string }
+        Returns: Json
+      }
+      ipam_admin_licenses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          id: string
+          issued_at: string
+          issued_by: string
+          paid_until: string | null
+          redeemed_at: string | null
+          revoked_at: string | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "ipam_licenses"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       ipam_admin_list: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_session_id: string | null
           created_at: string
@@ -523,14 +594,19 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      ipam_admin_revoke_license: {
+        Args: { license_id: string }
+        Returns: undefined
+      }
       ipam_admin_set_access: {
         Args: { action: string; target: string; until_at?: string }
         Returns: undefined
       }
-      ipam_claim_session: { Args: never; Returns: Json }
-      ipam_has_access: { Args: never; Returns: boolean }
-      ipam_is_admin: { Args: never; Returns: boolean }
-      ipam_session_valid: { Args: never; Returns: boolean }
+      ipam_claim_session: { Args: Record<PropertyKey, never>; Returns: Json }
+      ipam_has_access: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ipam_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ipam_redeem_license: { Args: { license_id: string }; Returns: Json }
+      ipam_session_valid: { Args: Record<PropertyKey, never>; Returns: boolean }
       record_site_hit: { Args: { _visitor_hash: string }; Returns: undefined }
     }
     Enums: {

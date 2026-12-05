@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IpamSignOut } from "@/components/IpamAccount";
 import { IpamVerification } from "@/components/IpamVerification";
+import { IpamLicenseAdmin } from "@/components/IpamLicense";
 import { useIpamAccess } from "@/components/IpamAccess";
 import { listIpamMembers, setIpamAccess } from "@/lib/ipam.functions";
 import { ipamHead } from "@/lib/ipam";
@@ -32,6 +33,7 @@ function IpamAdmin() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><Input className="max-w-sm" placeholder="Search accounts" aria-label="Search accounts" value={search} onChange={(e) => setSearch(e.target.value)} /><p className="text-sm text-muted-foreground">{members.data?.length ?? 0} IPAM accounts</p></div>
       {members.error && <p role="alert" className="text-destructive">{members.error.message}</p>}
       {members.isPending ? <p>Loading accounts…</p> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b border-border text-muted-foreground"><tr>{["Account", "Access", "Trial ends", "Paid until", "Actions"].map((h) => <th key={h} className="px-3 py-3 font-medium">{h}</th>)}</tr></thead><tbody>{members.data?.filter((m) => m.email.toLowerCase().includes(search.toLowerCase())).map((m) => <tr key={m.userId} className="border-b border-border"><td className="max-w-[240px] break-all px-3 py-4">{m.email}</td><td className="px-3 py-4">{m.status}</td><td className="px-3 py-4">{new Date(m.trialEndsAt).toLocaleDateString()}</td><td className="px-3 py-4">{m.paidUntil ? new Date(m.paidUntil).toLocaleDateString() : m.status === "paid" ? "No expiry" : "—"}</td><td className="px-3 py-4">{m.email === access.data?.email ? <span className="text-muted-foreground">Your account</span> : <div className="flex flex-wrap gap-2">{(["paid", m.status === "blocked" ? "resume" : "blocked", "revoke-session"] as const).map((action) => <Button key={action} size="sm" variant={action === "blocked" ? "destructive" : "outline"} disabled={busy} onClick={() => { setSelected({ userId: m.userId, email: m.email, action }); setUntil(""); setError(""); }}>{action === "paid" ? "Activate paid" : action === "blocked" ? "Block" : action === "resume" ? "Unblock" : "Revoke session"}</Button>)}</div>}</td></tr>)}</tbody></table></div>}
+      <IpamLicenseAdmin members={(members.data ?? []).filter((m) => m.email !== access.data?.email).map((m) => ({ userId: m.userId, email: m.email }))} />
     </>}
     {selected && permitted && <div role="dialog" aria-modal="true" aria-label="Confirm access change" className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-5"><form className="w-full max-w-md space-y-5 rounded-md border border-border bg-card p-6" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true); setError("");
