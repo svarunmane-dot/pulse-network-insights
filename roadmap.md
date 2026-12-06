@@ -15,5 +15,8 @@
 Current milestone:
 - [x] IPAM Turn 2: subnet and allocation workspace, search, editing and deletion; verified with signed-in accounts on desktop/mobile and 13 passing validation/security tests
 
+- [x] IPAM Turn 3a: signed license keys (admin issue/show/cancel, one-time account-bound redemption) and JSON backup export; verified in the running app and with 21 passing tests
+
 Planned later milestones:
-- Turn 3: licensing design; downloadable app requires a separate supported packaging environment
+- Turn 3b: downloadable desktop app that checks license keys offline; needs a separate supported packaging environment (cannot be built or packaged in this project)
+- Backup import (restore from an exported file): not requested yet

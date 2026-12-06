@@ -41,6 +41,8 @@ async function withAccount(run: (fixture: Fixture) => Promise<void>) {
     await run({ user, id, email, password });
   } finally {
     await admin.from("ipam_admin_audit").delete().eq("actor_id", id);
+    await admin.from("ipam_licenses").delete().or(`user_id.eq.${id},issued_by.eq.${id}`);
+    await admin.from("ipam_admin_audit").delete().eq("subject_id", id);
     await admin.from("ipam_subnets").delete().eq("user_id", id);
     await admin.from("ipam_roles").delete().eq("user_id", id);
     await admin.from("ipam_memberships").delete().eq("user_id", id);
@@ -143,4 +145,52 @@ test("admin controls require two-factor verification and activate, block, unbloc
   const audit = await user.from("ipam_admin_audit").select("action").eq("subject_id", target);
   assert.equal(audit.error, null);
   assert.deepEqual(audit.data?.map((a) => a.action).sort(), ["blocked", "paid", "resume", "revoke-session"]);
+})));
+
+async function becomeVerifiedAdmin(user: SupabaseClient<Database>, id: string) {
+  assert.equal((await admin.from("ipam_roles").insert({ user_id: id })).error, null);
+  const factor = await user.auth.mfa.enroll({ factorType: "totp" });
+  assert.equal(factor.error, null); assert.ok(factor.data);
+  assert.equal((await user.auth.mfa.challengeAndVerify({ factorId: factor.data.id, code: totp(factor.data.totp.secret) })).error, null);
+}
+function licenseId(data: unknown) {
+  assert.ok(data && typeof data === "object" && !Array.isArray(data));
+  const id = (data as Record<string, unknown>)["id"];
+  assert.equal(typeof id, "string");
+  return id as string;
+}
+
+test("only a verified administrator can issue a license", async () => withAccount(async ({ user, id }) => withAccount(async ({ id: target }) => {
+  assert.ok((await user.rpc("ipam_admin_issue_license", { target })).error);
+  assert.ok((await user.rpc("ipam_admin_issue_license", { target: id })).error);
+  assert.equal((await admin.from("ipam_licenses").select("id").in("user_id", [id, target])).data?.length, 0);
+})));
+
+test("a license gives paid access once, only to the account it was issued for", async () => withAccount(async ({ user, id }) => withAccount(async ({ user: owner, id: target }) => withAccount(async ({ user: stranger }) => {
+  await becomeVerifiedAdmin(user, id);
+  const until = new Date(Date.now() + 30 * 86400000).toISOString();
+  const issued = await user.rpc("ipam_admin_issue_license", { target, until_at: until });
+  assert.equal(issued.error, null);
+  const license = licenseId(issued.data);
+  assert.deepEqual((await stranger.rpc("ipam_redeem_license", { license_id: license })).data, { ok: false, reason: "invalid" });
+  assert.equal((await status(stranger))["status"], "trial");
+  assert.equal((await status(owner))["status"], "trial");
+  const redeemed = await owner.rpc("ipam_redeem_license", { license_id: license });
+  assert.equal(redeemed.error, null);
+  const after = await status(owner);
+  assert.equal(after["status"], "paid"); assert.equal(after["hasAccess"], true);
+  assert.equal(Date.parse(String(after["paidUntil"])), Date.parse(until));
+  assert.deepEqual((await owner.rpc("ipam_redeem_license", { license_id: license })).data, { ok: false, reason: "used" });
+}))));
+
+test("a cancelled license and a blocked account cannot activate paid access", async () => withAccount(async ({ user, id }) => withAccount(async ({ user: owner, id: target }) => {
+  await becomeVerifiedAdmin(user, id);
+  const first = licenseId((await user.rpc("ipam_admin_issue_license", { target })).data);
+  assert.equal((await user.rpc("ipam_admin_revoke_license", { license_id: first })).error, null);
+  assert.deepEqual((await owner.rpc("ipam_redeem_license", { license_id: first })).data, { ok: false, reason: "revoked" });
+  assert.equal((await status(owner))["status"], "trial");
+  const second = licenseId((await user.rpc("ipam_admin_issue_license", { target })).data);
+  assert.equal((await user.rpc("ipam_admin_set_access", { target, action: "blocked" })).error, null);
+  assert.ok((await owner.rpc("ipam_redeem_license", { license_id: second })).error, "a blocked account has no current IPAM session");
+  assert.equal((await status(owner))["status"], "blocked");
 })));
