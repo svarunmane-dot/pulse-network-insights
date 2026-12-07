@@ -1,5 +1,7 @@
 # Project architecture rules
 
+- Keep IPAM account email destinations in one browser-safe helper so preview requests also return to the configured production site.
+
 - Keep shared header navigation destinations and descriptions in one data structure so desktop and mobile menus remain identical.
 - Keep homepage speed quality bands and use-case requirements in the shared thresholds module so analysis, badges, and FAQs cannot drift.
 - Keep IPAM roles, memberships, trial checks and single-session authorization isolated from existing monitoring; IPAM access must be enforced by database RLS and protected RPCs, not UI state.

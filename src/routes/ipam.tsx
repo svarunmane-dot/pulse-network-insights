@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { IpamSignOut } from "@/components/IpamAccount";
 import { IpamVerification } from "@/components/IpamVerification";
 import { ipamHead } from "@/lib/ipam";
+import { ipamEmailRedirect } from "@/lib/ipam-email-redirects";
 
 export const Route = createFileRoute("/ipam")({
   head: () => ipamHead("IPAM Account", "Private IP address management with a seven-day trial and administrator-managed access."),
@@ -40,7 +41,7 @@ function IpamEntry() {
     try {
       if (!email.trim()) { setError("Enter your account email first, then choose Forgot password."); return; }
       const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: window.location.origin + "/reset-password",
+        redirectTo: ipamEmailRedirect("/reset-password"),
       });
       if (result.error) throw result.error;
       setMessage("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");
@@ -61,7 +62,7 @@ function IpamEntry() {
           e.preventDefault(); setBusy(true); setError(""); setMessage("");
           try {
             if (mode === "signup") {
-              const result = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + "/ipam" } });
+              const result = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: ipamEmailRedirect("/ipam") } });
               if (result.error) throw result.error;
               if (!result.data.session) { setMessage("Check your email to confirm your account, then sign in here to start your trial."); return; }
             } else {
