@@ -37,6 +37,7 @@ import { Route as PortCheckRouteImport } from './routes/port-check'
 import { Route as PortcheckRouteImport } from './routes/portcheck'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StabilityTestRouteImport } from './routes/stability-test'
 import { Route as SubnetRouteImport } from './routes/subnet'
@@ -226,6 +227,11 @@ const PracticeRoute = PracticeRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -520,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/portcheck': typeof PortcheckRoute
   '/practice': typeof PracticeRouteWithChildren
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stability-test': typeof StabilityTestRoute
   '/subnet': typeof SubnetRoute
@@ -598,6 +605,7 @@ export interface FileRoutesByTo {
   '/port-check': typeof PortCheckRoute
   '/portcheck': typeof PortcheckRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stability-test': typeof StabilityTestRoute
   '/subnet': typeof SubnetRoute
@@ -680,6 +688,7 @@ export interface FileRoutesById {
   '/portcheck': typeof PortcheckRoute
   '/practice': typeof PracticeRouteWithChildren
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stability-test': typeof StabilityTestRoute
   '/subnet': typeof SubnetRoute
@@ -762,6 +771,7 @@ export interface FileRouteTypes {
     | '/portcheck'
     | '/practice'
     | '/privacy'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/stability-test'
     | '/subnet'
@@ -840,6 +850,7 @@ export interface FileRouteTypes {
     | '/port-check'
     | '/portcheck'
     | '/privacy'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/stability-test'
     | '/subnet'
@@ -921,6 +932,7 @@ export interface FileRouteTypes {
     | '/portcheck'
     | '/practice'
     | '/privacy'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/stability-test'
     | '/subnet'
@@ -1003,6 +1015,7 @@ export interface RootRouteChildren {
   PortcheckRoute: typeof PortcheckRoute
   PracticeRoute: typeof PracticeRouteWithChildren
   PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StabilityTestRoute: typeof StabilityTestRoute
   SubnetRoute: typeof SubnetRoute
@@ -1212,6 +1225,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1711,6 +1731,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortcheckRoute: PortcheckRoute,
   PracticeRoute: PracticeRouteWithChildren,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StabilityTestRoute: StabilityTestRoute,
   SubnetRoute: SubnetRoute,
