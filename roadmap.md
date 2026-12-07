@@ -7,6 +7,7 @@
 - [x] Homepage speed test: shared thresholds, corrected ping/jitter, manual start, and compact results
 - [x] IPAM Turn 1: isolated access/trial/session schema and authorization
 - [x] IPAM Turn 1: account entry and admin controls, verified with real sign-in, MFA, paid activation and blocking
+- [x] IPAM password recovery: request a reset link and set a new password through a public recovery page; browser-tested with mocked email delivery
 - [x] IPAM administrator authorization: confirmed owner's email assigned
 - [x] IPAM accounts: email-only profile data confirmed
 - [x] Assign confirmed owner's email as IPAM administrator

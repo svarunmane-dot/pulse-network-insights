@@ -35,6 +35,18 @@ function IpamEntry() {
     await client.invalidateQueries({ queryKey: ["ipam"] });
     await navigate({ to: "/ipam-workspace" });
   }
+  async function requestPasswordReset() {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      if (!email.trim()) { setError("Enter your account email first, then choose Forgot password."); return; }
+      const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/reset-password",
+      });
+      if (result.error) throw result.error;
+      setMessage("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");
+    } catch { setError("Unable to request a password reset right now. Please try again."); }
+    finally { setBusy(false); }
+  }
   return <section className="ipam-theme px-5 py-12"><div className="mx-auto max-w-5xl">
     <div className="mb-8 flex items-center gap-3 text-primary"><Network size={28} /><span className="font-semibold">Pulse Speed / IPAM</span></div>
     <h1 className="text-3xl font-bold">Your IPAM account</h1>
@@ -64,6 +76,7 @@ function IpamEntry() {
           <label className="block space-y-2"><span>Email</span><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="block space-y-2"><span>Password</span><Input type="password" minLength={mode === "signup" ? 12 : 8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <Button disabled={busy || identity.isPending} className="w-full">{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</Button>
+          {mode === "signin" && <Button type="button" variant="link" className="w-full" disabled={busy || identity.isPending} onClick={() => { void requestPasswordReset(); }}>Forgot password?</Button>}
           <Button type="button" variant="link" disabled={busy} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setMessage(""); }}>{mode === "signin" ? "Create an account" : "Already registered? Sign in"}</Button>
         </form>}
         {message && <p role="status" className="mt-4 text-primary">{message}</p>}
