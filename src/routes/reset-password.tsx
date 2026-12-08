@@ -16,8 +16,12 @@ export const Route = createFileRoute("/reset-password")({
   component: ResetPasswordPage,
 });
 
-function hasRecoveryHash() {
-  return new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
+const EXPIRED_LINK = "This email link is invalid or has expired. Request a new link from the IPAM sign-in page.";
+const MISSING_LINK = "This password reset link is missing or invalid. Request a new link from the IPAM sign-in page.";
+
+function readLinkDetails() {
+  const details = new URLSearchParams(window.location.hash.slice(1));
+  return { recovery: details.get("type") === "recovery", failed: details.has("error_code") || details.has("error") };
 }
 
 function ResetPasswordPage() {
@@ -32,31 +36,28 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
-    const recoveryHash = hasRecoveryHash();
+    // Read the link before the sign-in client consumes and clears it.
+    const link = readLinkDetails();
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (!active || event !== "PASSWORD_RECOVERY") return;
       setRecoveryReady(true);
       setChecking(false);
       setError("");
     });
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        const { data } = await supabase.auth.getSession();
-        if (!active) return;
-        setChecking(false);
-        if (recoveryHash && data.session) {
-          setRecoveryReady(true);
-          setError("");
-        } else {
-          setError(recoveryHash
-            ? "This password reset link is invalid or has expired. Request a new link from the IPAM sign-in page."
-            : "This password reset link is missing or invalid. Request a new link from the IPAM sign-in page.");
-        }
-      })();
-    }, 1500);
+    void (async () => {
+      // Resolves only after the client has finished reading the recovery link.
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+      setChecking(false);
+      if (link.recovery && data.session) {
+        setRecoveryReady(true);
+        setError("");
+      } else {
+        setError(link.recovery || link.failed ? EXPIRED_LINK : MISSING_LINK);
+      }
+    })();
     return () => {
       active = false;
-      window.clearTimeout(timer);
       listener.subscription.unsubscribe();
     };
   }, []);
@@ -81,8 +82,13 @@ function ResetPasswordPage() {
       setConfirmation("");
       setRecoveryReady(false);
       setMessage("Your password has been changed. You can now sign in with your new password.");
-    } catch {
-      setError("Unable to change your password. Request a new reset link and try again.");
+    } catch (cause) {
+      const code = typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
+      setError(code === "same_password"
+        ? "Choose a password that is different from your current one."
+        : code === "weak_password"
+          ? "That password is too easy to guess. Choose a stronger one."
+          : "Unable to change your password. Request a new reset link and try again.");
     } finally {
       setBusy(false);
     }

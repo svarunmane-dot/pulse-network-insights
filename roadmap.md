@@ -9,6 +9,8 @@
 - [x] IPAM Turn 1: account entry and admin controls, verified with real sign-in, MFA, paid activation and blocking
 - [x] IPAM password recovery: request a reset link and set a new password through a public recovery page; browser-tested with mocked email delivery
 - [x] IPAM account emails: use the existing production site for reset and confirmation requests
+- [x] IPAM recovery links landing on a Lovable address or the homepage continue to the production reset page; browser-tested with a simulated link, real email not yet tested
+- [ ] Publish the Lovable-hosted site and deploy to Cloudflare so the forwarding is live, then test with a real reset email
 - [ ] Allow the external production domain in Cloud Auth Redirect URLs; owner must add https://pulse-speed.com/** in More → Users → Auth settings → Advanced
 - [x] IPAM administrator authorization: confirmed owner's email assigned
 - [x] IPAM accounts: email-only profile data confirmed

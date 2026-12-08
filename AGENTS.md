@@ -1,6 +1,7 @@
 # Project architecture rules
 
 - Keep IPAM account email destinations in one browser-safe helper so preview requests also return to the configured production site.
+- Recovery links that land anywhere other than the reset page are forwarded by the root layout using the same helper; the auth allow-list can fall back to another address, so the reset page must not depend on it.
 
 - Keep shared header navigation destinations and descriptions in one data structure so desktop and mobile menus remain identical.
 - Keep homepage speed quality bands and use-case requirements in the shared thresholds module so analysis, badges, and FAQs cannot drift.

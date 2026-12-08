@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { recoveryLinkForward } from "@/lib/ipam-email-redirects";
 
 function NotFoundComponent() {
   return (
@@ -164,6 +165,12 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => {
+    // A recovery link may land on another page or address; hand it to the reset page untouched.
+    const forward = recoveryLinkForward(window.location.href);
+    if (forward) {
+      window.location.replace(forward);
+      return;
+    }
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === "SIGNED_OUT") {
