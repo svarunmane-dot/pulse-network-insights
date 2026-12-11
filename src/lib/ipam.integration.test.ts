@@ -194,3 +194,54 @@ test("a cancelled license and a blocked account cannot activate paid access", as
   assert.ok((await owner.rpc("ipam_redeem_license", { license_id: second })).error, "a blocked account has no current IPAM session");
   assert.equal((await status(owner))["status"], "blocked");
 })));
+
+const restoreFile = [
+  { name: "From backup", network: "10.220.0.0/24", vlan: 20, site: "HQ", notes: "", addresses: [
+    { address: "10.220.0.10", hostname: "kept", status: "in-use", notes: "" },
+    { address: "10.220.0.11", hostname: "new", status: "reserved", notes: "" },
+  ] },
+  { name: "Second", network: "10.221.0.0/24", vlan: null, site: "", notes: "", addresses: [{ address: "10.221.0.5", hostname: "", status: "reserved", notes: "" }] },
+];
+async function seedWorkspace(user: SupabaseClient<Database>) {
+  const subnet = await user.from("ipam_subnets").insert({ name: "Current", network: "10.220.0.0/24" }).select("id").single();
+  assert.equal(subnet.error, null); assert.ok(subnet.data);
+  assert.equal((await user.from("ipam_allocations").insert({ subnet_id: subnet.data.id, address: "10.220.0.10", hostname: "current" })).error, null);
+  assert.equal((await user.from("ipam_subnets").insert({ name: "Only here", network: "10.229.0.0/24" })).error, null);
+}
+async function workspace(user: SupabaseClient<Database>) {
+  const subnets = await user.from("ipam_subnets").select("name").order("name");
+  const addresses = await user.from("ipam_allocations").select("hostname").order("address");
+  assert.equal(subnets.error, null); assert.equal(addresses.error, null);
+  return { subnets: subnets.data?.map((s) => s.name), hostnames: addresses.data?.map((a) => a.hostname) };
+}
+
+test("restoring a backup adds what is missing and leaves existing records unchanged", async () => withAccount(async ({ user }) => {
+  await seedWorkspace(user);
+  const restored = await user.rpc("ipam_restore_backup", { payload: restoreFile, replace_existing: false });
+  assert.equal(restored.error, null);
+  assert.deepEqual(restored.data, { subnetsAdded: 1, subnetsExisting: 1, addressesAdded: 2, addressesExisting: 1 });
+  assert.deepEqual(await workspace(user), { subnets: ["Current", "Only here", "Second"], hostnames: ["current", "new", ""] });
+}));
+
+test("replacing with a backup removes only the caller's current records", async () => withAccount(async ({ user }) => withAccount(async ({ user: other }) => {
+  await seedWorkspace(user); await seedWorkspace(other);
+  const restored = await user.rpc("ipam_restore_backup", { payload: restoreFile, replace_existing: true });
+  assert.equal(restored.error, null);
+  assert.deepEqual(restored.data, { subnetsAdded: 2, subnetsExisting: 0, addressesAdded: 3, addressesExisting: 0 });
+  assert.deepEqual(await workspace(user), { subnets: ["From backup", "Second"], hostnames: ["kept", "new", ""] });
+  assert.deepEqual(await workspace(other), { subnets: ["Current", "Only here"], hostnames: ["current"] });
+})));
+
+test("a faulty backup changes nothing, even when replacing", async () => withAccount(async ({ user }) => {
+  await seedWorkspace(user);
+  const faulty = [restoreFile[0], { ...restoreFile[1], addresses: [{ address: "10.99.0.5", hostname: "", status: "reserved", notes: "" }] }];
+  assert.ok((await user.rpc("ipam_restore_backup", { payload: faulty, replace_existing: true })).error);
+  assert.deepEqual(await workspace(user), { subnets: ["Current", "Only here"], hostnames: ["current"] });
+}));
+
+test("an account without IPAM access cannot restore a backup", async () => withAccount(async ({ user, id }) => {
+  assert.equal((await admin.from("ipam_memberships").update({ status: "blocked" }).eq("user_id", id)).error, null);
+  assert.equal((await status(user))["hasAccess"], false);
+  assert.ok((await user.rpc("ipam_restore_backup", { payload: restoreFile, replace_existing: false })).error);
+  assert.equal((await admin.from("ipam_subnets").select("id").eq("user_id", id)).data?.length, 0);
+}));

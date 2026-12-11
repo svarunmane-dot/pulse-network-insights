@@ -606,6 +606,10 @@ export type Database = {
       ipam_has_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       ipam_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ipam_redeem_license: { Args: { license_id: string }; Returns: Json }
+      ipam_restore_backup: {
+        Args: { payload: Json; replace_existing?: boolean }
+        Returns: Json
+      }
       ipam_session_valid: { Args: Record<PropertyKey, never>; Returns: boolean }
       record_site_hit: { Args: { _visitor_hash: string }; Returns: undefined }
     }

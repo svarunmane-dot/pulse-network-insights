@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { allocationSchema, subnetSchema, containsAddress } from './ipam-addresses';
 import { ipamStatusSchema } from './ipam';
+import { parseBackup, restoreResultSchema } from './ipam-backup';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -49,4 +50,17 @@ export const deleteIpamRecord = createServerFn({ method: 'POST' }).middleware([r
   const result = await context.supabase.from(data.kind === 'subnet' ? 'ipam_subnets' : 'ipam_allocations').delete().eq('id', data.id).select('id').single();
   if (result.error) throw new Error('Unable to delete this record. Refresh and try again.');
   return { ok: true };
+});
+export const restoreIpamBackup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => {
+  const request = z.object({ replace: z.boolean(), backup: z.unknown() }).parse(input);
+  const backup = parseBackup(request.backup);
+  if (!backup.ok) throw new Error(backup.error);
+  return { replace: request.replace, subnets: backup.subnets };
+}).handler(async ({ context, data }) => {
+  await checkAccess(context.supabase);
+  // One database call: the restore applies completely or not at all, under the caller's own access rules.
+  const result = await context.supabase.rpc('ipam_restore_backup', { payload: data.subnets, replace_existing: data.replace });
+  const parsed = restoreResultSchema.safeParse(result.data);
+  if (result.error || !parsed.success) throw new Error('The backup could not be restored. Nothing was changed.');
+  return parsed.data;
 });
