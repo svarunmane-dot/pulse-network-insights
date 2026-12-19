@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import ipaddr from 'ipaddr.js';
 import { allocationSchema, subnetSchema, containsAddress } from './ipam-addresses';
 
 export const BACKUP_APP = 'Pulse Speed IPAM';
@@ -34,7 +35,9 @@ export function parseBackup(input: unknown): BackupCheck {
     const parsed = fileSubnetSchema.safeParse(raw);
     if (!parsed.success) return fail(`Subnet ${index + 1} in the backup is not valid: ${parsed.error.issues[0]?.message ?? 'check its details'}`);
     const { id, ...values } = parsed.data;
-    const key = values.network.toLowerCase();
+    const [networkAddress, prefix] = ipaddr.parseCIDR(values.network);
+    values.network = `${networkAddress.toString()}/${prefix}`;
+    const key = values.network;
     if (byId.has(id) || networks.has(key)) return fail(`Subnet ${values.network} appears more than once in the backup.`);
     const subnet: RestoreSubnet = { ...values, addresses: [] };
     byId.set(id, subnet); networks.add(key); subnets.push(subnet);
@@ -44,6 +47,7 @@ export function parseBackup(input: unknown): BackupCheck {
     const parsed = fileAddressSchema.safeParse(raw);
     if (!parsed.success) return fail(`Address ${index + 1} in the backup is not valid: ${parsed.error.issues[0]?.message ?? 'check its details'}`);
     const { subnetId, ...values } = parsed.data;
+    values.address = ipaddr.parse(values.address).toString();
     const subnet = byId.get(subnetId);
     if (!subnet) return fail(`Address ${values.address} belongs to a subnet that is not in the backup.`);
     if (!containsAddress(subnet.network, values.address)) return fail(`Address ${values.address} is outside its subnet ${subnet.network}.`);

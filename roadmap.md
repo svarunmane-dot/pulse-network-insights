@@ -15,7 +15,7 @@
 - [x] IPAM administrator authorization: confirmed owner's email assigned
 - [x] IPAM accounts: email-only profile data confirmed
 - [x] Assign confirmed owner's email as IPAM administrator
-- [ ] Social IPAM sign-in: provider setup failed with service error; email sign-in remains available
+- Social IPAM sign-in: on hold at the owner’s request; email-only sign-in stays unchanged
 
 Current milestone:
 - [x] IPAM Turn 2: subnet and allocation workspace, search, editing and deletion; verified with signed-in accounts on desktop/mobile and 13 passing validation/security tests
@@ -23,5 +23,5 @@ Current milestone:
 - [x] IPAM Turn 3a: signed license keys (admin issue/show/cancel, one-time account-bound redemption) and JSON backup export; verified in the running app and with 21 passing tests
 
 Planned later milestones:
-- Turn 3b: downloadable desktop app that checks license keys offline; needs a separate supported packaging environment (cannot be built or packaged in this project)
-- Backup import (restore from an exported file): not requested yet
+- Turn 3b: downloadable desktop app — on hold at the owner’s request
+- [x] Backup import/restore: validates exported JSON, previews counts, merges without overwriting or replaces with explicit confirmation. Verified in browser with a disposable account and live integration tests; Cloudflare deployment not performed.

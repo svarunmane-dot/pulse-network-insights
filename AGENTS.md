@@ -12,3 +12,5 @@
 - Keep IPAM subnet/address parsing in a browser-safe shared module and persistence in authenticated server functions using the caller's RLS client; this preserves identical validation without bypassing trial or session checks.
 - Keep the IPAM license key format and verification in the browser-safe `src/lib/ipam-license.ts`, and the signing seed only in server code (`*.server.ts`, read from a secret); offline clients may embed the public key, never the seed.
 - A license key is only a signed claim: redemption must go through the protected database function, which enforces account binding, single use, cancellation and end date.
+
+- Restore IPAM backups with one security-invoker database RPC using the authenticated caller; this makes replacement atomic and preserves owner RLS and access gates.

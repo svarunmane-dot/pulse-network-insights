@@ -1,5 +1,5 @@
 import { Suspense, useRef, useState } from 'react';
-import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Plus, Pencil, Trash2, Search, Network, ArrowLeft, Download, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ function Workspace() {
   const saveAddress = useServerFn(saveIpamAllocation);
   const remove = useServerFn(deleteIpamRecord);
   const restoreBackup = useServerFn(restoreIpamBackup);
+  const restoreMutation = useMutation({ mutationFn: restoreBackup });
   const fileInput = useRef<HTMLInputElement>(null);
   const [restore, setRestore] = useState<Restore | null>(null);
   const [importError, setImportError] = useState('');
@@ -66,7 +67,7 @@ function Workspace() {
     if (!restore || (restore.replace && !restore.confirmed)) return;
     setBusy(true); setError('');
     try {
-      const result = await restoreBackup({ data: { replace: restore.replace, backup: restore.backup } });
+      const result = await restoreMutation.mutateAsync({ data: { replace: restore.replace, backup: restore.backup } });
       if (restore.replace) { setSelectedId(null); setSearch(''); }
       await refresh(restoreSummary(result)); setRestore(null);
     } catch (err) { setError(err instanceof Error ? err.message : 'The backup could not be restored. Nothing was changed.'); } finally { setBusy(false); }

@@ -37,3 +37,9 @@ test('the restore summary reports what was added and what was left unchanged', (
   assert.equal(restoreSummary({ subnetsAdded: 2, subnetsExisting: 0, addressesAdded: 1, addressesExisting: 0 }), 'Restored 2 subnets and 1 address.');
   assert.equal(restoreSummary({ subnetsAdded: 0, subnetsExisting: 1, addressesAdded: 3, addressesExisting: 2 }), 'Restored 0 subnets and 3 addresses. 1 subnet and 2 addresses already existed and were left unchanged.');
 });
+
+test('equivalent IPv6 spellings are treated as duplicates', () => {
+  const v6 = { ...subnet, network: '2001:db8::/64' };
+  assert.match(error(file([v6, { ...v6, id: 's2', network: '2001:0db8:0:0:0:0:0:0/64' }], [])), /more than once/);
+  assert.match(error(file([v6], [{ ...address, address: '2001:db8::1' }, { ...address, address: '2001:0db8:0:0:0:0:0:1' }])), /more than once/);
+});
