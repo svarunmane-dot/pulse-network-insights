@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import ShareResult from "@/components/ShareResult";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,6 +12,12 @@ const BORDER = "#1f2740";
 const TEXT_MUTED = "#6b7794";
 
 type PortResult = Awaited<ReturnType<typeof portCheck>>;
+
+const STATE_STYLE: Record<PortResult["state"], { label: string; color: string }> = {
+  open: { label: "OPEN", color: TEAL },
+  closed: { label: "CLOSED / FILTERED", color: "#ff4d6d" },
+  unknown: { label: "COULD NOT CHECK", color: "#facc15" },
+};
 
 const COMMON_PORTS = [
   { p: 21, label: "FTP" },
@@ -64,7 +71,7 @@ function PortCheckPage() {
       const res = await check({ data: { target: target.trim(), port } });
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Check failed");
+      setError(safeErrorMessage(e, "The check could not be completed. Try again shortly."));
     } finally {
       setLoading(false);
     }
@@ -188,30 +195,31 @@ function PortCheckPage() {
             style={{
               fontSize: 28,
               fontWeight: 800,
-              color: result.ok ? TEAL : "#ff4d6d",
+              color: STATE_STYLE[result.state].color,
               marginBottom: 8,
             }}
           >
-            {result.ok ? "OPEN" : "CLOSED / FILTERED"}
+            {STATE_STYLE[result.state].label}
           </div>
-          {result.ok && result.ms != null && (
+          {result.state === "open" && result.ms != null && (
             <div style={{ color: TEXT_MUTED, fontSize: 13 }}>
-              Connected in <strong style={{ color: "#fff" }}>{result.ms} ms</strong>
+              {result.reason === "web_response" ? "Responded in" : "Connected in"}{" "}
+              <strong style={{ color: "#fff" }}>{result.ms} ms</strong>
             </div>
           )}
-          {!result.ok && result.error && (
-            <div style={{ color: TEXT_MUTED, fontSize: 13 }}>{result.error}</div>
+          {result.reason !== "connected" && (
+            <div style={{ color: TEXT_MUTED, fontSize: 13, marginTop: 4, lineHeight: 1.6 }}>{result.message}</div>
           )}
           <ShareResult
             title="TCP Port Check"
             subtitle={`${result.target}:${result.port}`}
             fileName={`pulse-speed-port-${result.target}-${result.port}`}
             stats={[
-              { label: "Status", value: result.ok ? "OPEN" : "CLOSED / FILTERED" },
+              { label: "Status", value: STATE_STYLE[result.state].label },
               { label: "Port", value: String(result.port) },
-              { label: "Connect time", value: result.ok && result.ms != null ? `${result.ms} ms` : "—" },
+              { label: result.reason === "web_response" ? "Response time" : "Connect time", value: result.state === "open" && result.ms != null ? `${result.ms} ms` : "—" },
             ]}
-            note={!result.ok && result.error ? result.error : undefined}
+            note={result.reason !== "connected" ? result.message : undefined}
           />
         </div>
       )}
@@ -247,6 +255,11 @@ function PortCheckPage() {
           Testing from outside your own network tells you what the public Internet can reach: a port can be
           listening locally yet still appear filtered because a firewall, security group or NAT rule blocks it
           before the connection arrives.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          "Could not check" means our checker was unable to test that host or port at all — for example a private
+          address, a hostname that does not exist, or a non-web port on a host behind Cloudflare. It is not a
+          verdict on your service.
         </p>
         <p style={{ marginTop: 14 }}>
           <Link to="/academy" style={{ color: TEAL, fontWeight: 600, textDecoration: "none" }}>

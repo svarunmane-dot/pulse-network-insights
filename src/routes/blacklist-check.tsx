@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute } from "@tanstack/react-router";
 import ShareResult from "@/components/ShareResult";
 import { useCallback, useState } from "react";
@@ -156,7 +157,7 @@ async function checkList(query: string, list: DNSBL): Promise<CheckResult> {
     }
     return { list, status: "clean" };
   } catch (e) {
-    return { list, status: "error", error: e instanceof Error ? e.message : "query failed" };
+    return { list, status: "error", error: "query failed" };
   }
 }
 
@@ -221,7 +222,7 @@ function BlacklistPage() {
         const r = await hashLookup({ data: { hash: raw } });
         setHashResult(r);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Hash lookup failed");
+        setError(safeErrorMessage(e, "The hash lookup could not be completed. Try again shortly."));
       }
       setLoading(false);
       return;

@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useState } from "react";
@@ -48,7 +49,7 @@ function TraceroutePage() {
       const res = await trace({ data: { target: target.trim(), mode } });
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Traceroute failed");
+      setError(safeErrorMessage(e, "The traceroute could not be completed. Try again shortly."));
     } finally {
       setLoading(false);
     }

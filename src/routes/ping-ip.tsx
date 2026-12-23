@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute } from "@tanstack/react-router";
 import ShareResult from "@/components/ShareResult";
 import { useServerFn } from "@tanstack/react-start";
@@ -53,7 +54,7 @@ function PingIpPage() {
       const res = await ping({ data: { target: target.trim(), port, mode } });
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Ping failed");
+      setError(safeErrorMessage(e, "The ping could not be completed. Try again shortly."));
     } finally {
       setLoading(false);
     }
@@ -151,12 +152,26 @@ function PingIpPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 10, marginBottom: 16 }}>
             {result.mode !== "icmp" && <Stat label="Sent" value={String(result.sent)} />}
             {result.mode !== "icmp" && <Stat label="Received" value={String(result.received)} />}
-            <Stat label="Loss" value={`${result.loss}%`} />
+            <Stat label="Loss" value={result.loss != null ? `${result.loss}%` : "—"} />
             <Stat label="Min" value={result.min != null ? `${result.min} ms` : "—"} />
             <Stat label="Avg" value={result.avg != null ? `${result.avg} ms` : "—"} />
             <Stat label="Max" value={result.max != null ? `${result.max} ms` : "—"} />
             {"jitter" in result && <Stat label="Jitter" value={result.jitter != null ? `${result.jitter} ms` : "—"} />}
           </div>
+          {result.note && (
+            <div
+              role="note"
+              style={{
+                color: result.inconclusive ? "#facc15" : TEXT_MUTED,
+                fontSize: 13,
+                lineHeight: 1.6,
+                marginBottom: 14,
+              }}
+            >
+              {result.inconclusive ? "Could not check. " : ""}
+              {result.note}
+            </div>
+          )}
           <div style={{ display: "grid", gap: 6 }}>
             {result.probes.map((p, i) => (
               <div
@@ -168,13 +183,13 @@ function PingIpPage() {
                   padding: "8px 12px",
                   fontFamily: "'DM Mono', monospace",
                   fontSize: 13,
-                  color: p.ok ? TEAL : "#ff4d6d",
+                  color: p.ok ? TEAL : p.state === "unknown" ? "#facc15" : "#ff4d6d",
                   display: "flex",
                   justifyContent: "space-between",
                 }}
               >
                 <span>Probe #{i + 1}</span>
-                <span>{p.ok ? `${p.ms} ms` : p.error || "failed"}</span>
+                <span>{p.ok ? `${p.ms} ms` : p.state === "unknown" ? "could not check" : "no reply"}</span>
               </div>
             ))}
           </div>
@@ -185,11 +200,12 @@ function PingIpPage() {
             stats={[
               { label: "Sent", value: String(result.sent) },
               { label: "Received", value: String(result.received) },
-              { label: "Loss", value: `${result.loss}%` },
+              { label: "Loss", value: result.loss != null ? `${result.loss}%` : "—" },
               { label: "Min", value: result.min != null ? `${result.min} ms` : "—" },
               { label: "Avg", value: result.avg != null ? `${result.avg} ms` : "—" },
               { label: "Max", value: result.max != null ? `${result.max} ms` : "—" },
             ]}
+            {...(result.note ? { note: result.note } : {})}
           />
         </div>
       )}

@@ -1,68 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isValidHostOrIp, isValidIPv4, probeMessage, PROBE_MESSAGES, type ProbeReason, type ProbeState } from "@/lib/tcp-probe";
 
 /* ============================================================
    NETWORK TOOLS – server functions
-   - pingHost: TCP handshake timing (3 probes) via cloudflare:sockets
-   - portCheck: single TCP connect with timeout
+   - pingHost: TCP handshake timing (4 probes) via the shared checker
+   - portCheck: single TCP check with timeout
    - traceHost: ip.sb traceroute API (free, reliable, public)
    - whoisIp: proxy ip-api.com (CORS-safe via server)
+   Messages returned or thrown here are shown to visitors: never pass
+   through upstream, proxy or runtime error text.
    ============================================================ */
 
-function isValidIPv4(ip: string): boolean {
-  const parts = ip.trim().split(".");
-  if (parts.length !== 4) return false;
-  return parts.every((p) => {
-    const n = parseInt(p, 10);
-    return String(n) === p && n >= 0 && n <= 255;
-  });
-}
+type TcpProbeRow = { ok: boolean; ms?: number; state: ProbeState; reason: ProbeReason };
 
-function isValidHostOrIp(s: string): boolean {
-  const v = s.trim();
-  if (!v || v.length > 253) return false;
-  if (isValidIPv4(v)) return true;
-  return /^[a-zA-Z0-9.-]+$/.test(v) && v.includes(".");
-}
-
-async function tcpConnectTime(
-  hostname: string,
-  port: number,
-  timeoutMs: number,
-): Promise<{ ok: boolean; ms?: number; error?: string }> {
-  // Dynamic import so build-time tooling doesn't crash on the virtual module.
-  let mod: { connect: (...args: unknown[]) => { opened: Promise<unknown>; close: () => Promise<void> } };
-  try {
-    // @ts-expect-error cloudflare:sockets is a Worker runtime virtual module
-    mod = (await import(/* @vite-ignore */ "cloudflare:sockets")) as typeof mod;
-  } catch {
-    return { ok: false, error: "TCP sockets not available in this runtime" };
-  }
-  const start = Date.now();
-  let socket: { opened: Promise<unknown>; close: () => Promise<void> } | null = null;
-  try {
-    socket = mod.connect(
-      { hostname, port },
-      { secureTransport: "off", allowHalfOpen: false },
-    );
-    await Promise.race([
-      socket.opened,
-      new Promise((_, r) => setTimeout(() => r(new Error("timeout")), timeoutMs)),
-    ]);
-    const ms = Date.now() - start;
-    try {
-      await socket.close();
-    } catch {
-      /* noop */
-    }
-    return { ok: true, ms };
-  } catch (e) {
-    try {
-      if (socket) await socket.close();
-    } catch {
-      /* noop */
-    }
-    return { ok: false, error: e instanceof Error ? e.message : "connect failed" };
-  }
+const ICMP_UNAVAILABLE = "ICMP is unavailable right now. Try TCP mode or come back shortly.";
+function icmpError(error: string | undefined): string {
+  const known = ["Invalid or private target.", "Too many requests, try again shortly."];
+  return error && known.includes(error) ? error : ICMP_UNAVAILABLE;
 }
 
 export const pingHost = createServerFn({ method: "POST" })
@@ -78,7 +32,7 @@ export const pingHost = createServerFn({ method: "POST" })
     if (data.mode === "icmp") {
       const { icmpPing } = await import("@/lib/tunnel.server");
       const r = await icmpPing(data.target);
-      if (!r.ok) throw new Error(r.error ?? "Probe unavailable");
+      if (!r.ok) throw new Error(icmpError(r.error));
       const loss = r.packetLoss != null ? Math.round(r.packetLoss <= 1 ? r.packetLoss * 100 : r.packetLoss) : r.status === "UP" ? 0 : 100;
       const up = r.status === "UP";
       const round = (v: number | null | undefined) => (v != null ? Math.round(v * 10) / 10 : null);
@@ -88,34 +42,52 @@ export const pingHost = createServerFn({ method: "POST" })
         mode: "icmp" as const,
         sent: 4,
         received: Math.round(4 * (1 - loss / 100)),
-        loss,
+        loss: loss as number | null,
         min: round(r.minRtt),
         max: round(r.maxRtt),
         avg: round(r.latency),
         jitter: round(r.jitter),
         status: up ? "UP" : "DOWN",
-        probes: [] as Array<{ ok: boolean; ms?: number; error?: string }>,
+        inconclusive: false,
+        note: null as string | null,
+        probes: [] as TcpProbeRow[],
       };
     }
-    const probes: Array<{ ok: boolean; ms?: number; error?: string }> = [];
+    const { prepareTarget, probePrepared } = await import("@/lib/tcp-probe.server");
+    const prepared = await prepareTarget(data.target);
+    const probes: TcpProbeRow[] = [];
     for (let i = 0; i < 4; i++) {
-      probes.push(await tcpConnectTime(data.target, data.port, 4000));
+      const r = await probePrepared(prepared, data.port, 4000);
+      probes.push({ ok: r.state === "open", state: r.state, reason: r.reason, ...(r.ms != null ? { ms: r.ms } : {}) });
+      // A target the checker cannot test will not become testable on a retry.
+      if (r.state === "unknown") break;
     }
-    const successes = probes.filter((p) => p.ok && typeof p.ms === "number");
+    // Only probes that produced a real answer count towards sent, received and loss.
+    const conclusive = probes.filter((p) => p.state !== "unknown");
+    const successes = conclusive.filter((p) => p.ok && typeof p.ms === "number");
     const times = successes.map((p) => p.ms!);
     const min = times.length ? Math.min(...times) : null;
     const max = times.length ? Math.max(...times) : null;
     const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+    const inconclusive = conclusive.length === 0;
+    const unknown = probes.find((p) => p.state === "unknown");
+    const note = unknown
+      ? probeMessage(unknown.reason)
+      : probes.some((p) => p.reason === "web_response")
+        ? PROBE_MESSAGES.web_response
+        : null;
     return {
       target: data.target,
       port: data.port,
       mode: "tcp" as const,
-      sent: probes.length,
+      sent: conclusive.length,
       received: successes.length,
-      loss: Math.round(((probes.length - successes.length) / probes.length) * 100),
+      loss: inconclusive ? null : Math.round(((conclusive.length - successes.length) / conclusive.length) * 100),
       min,
       max,
       avg,
+      inconclusive,
+      note,
       probes,
     };
   });
@@ -127,8 +99,9 @@ export const portCheck = createServerFn({ method: "POST" })
     return { target: d.target.trim(), port: d.port };
   })
   .handler(async ({ data }) => {
-    const r = await tcpConnectTime(data.target, data.port, 5000);
-    return { target: data.target, port: data.port, ...r };
+    const { probeTcpTarget } = await import("@/lib/tcp-probe.server");
+    const r = await probeTcpTarget(data.target, data.port, 5000);
+    return { target: data.target, port: data.port, state: r.state, ms: r.ms, reason: r.reason, message: probeMessage(r.reason) };
   });
 
 export const traceHost = createServerFn({ method: "POST" })
@@ -142,7 +115,7 @@ export const traceHost = createServerFn({ method: "POST" })
     if (data.mode === "icmp") {
       const { icmpTraceroute } = await import("@/lib/tunnel.server");
       const r = await icmpTraceroute(data.target);
-      if (!r.ok) return { target: data.target, ok: false, error: r.error };
+      if (!r.ok) return { target: data.target, ok: false, error: icmpError(r.error) };
       const lines = (r.hops ?? []).map((h, i) => {
         const n = String(h.distance ?? i + 1).padStart(2, " ");
         const rtt = h.avg_rtt != null ? `${h.avg_rtt.toFixed(1)} ms` : "*";
@@ -170,7 +143,7 @@ export const traceHost = createServerFn({ method: "POST" })
         return {
           target: data.target,
           ok: false,
-          error: `Traceroute API error (HTTP ${res.status})`,
+          error: "The traceroute service is unavailable right now. Try again shortly.",
         };
       }
 
@@ -205,10 +178,11 @@ export const traceHost = createServerFn({ method: "POST" })
 
       return { target: data.target, ok: true, output, provider: "ip.sb" };
     } catch (e) {
+      console.warn(`[traceHost] failed: ${e instanceof Error ? e.message : String(e)}`);
       return {
         target: data.target,
         ok: false,
-        error: e instanceof Error ? e.message : "Traceroute failed - service unavailable",
+        error: "The traceroute service is unavailable right now. Try again shortly.",
       };
     }
   });
@@ -221,8 +195,9 @@ export const whoisIp = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const url = `http://ip-api.com/json/${encodeURIComponent(data.ip)}?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,asname,reverse,mobile,proxy,hosting,query`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Lookup failed: HTTP ${res.status}`);
+    const unavailable = "The lookup service is unavailable right now. Try again shortly.";
+    const res = await fetch(url).catch(() => null);
+    if (!res || !res.ok) throw new Error(unavailable);
     const json = (await res.json()) as {
       status: string;
       message?: string;
@@ -246,7 +221,11 @@ export const whoisIp = createServerFn({ method: "POST" })
       query?: string;
     };
     if (json.status !== "success") {
-      throw new Error(json.message || "Lookup failed");
+      throw new Error(
+        /private|reserved/i.test(json.message ?? "")
+          ? "That is a private or reserved address. Enter a public IPv4 address."
+          : "No information was found for that address.",
+      );
     }
     return json;
   });

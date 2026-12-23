@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute } from "@tanstack/react-router";
 import ShareResult from "@/components/ShareResult";
 import { useState, useCallback } from "react";
@@ -145,7 +146,7 @@ function DnsLookupPage() {
         setResult(res);
       }
     } catch (e) {
-      setResult({ records: [], error: e instanceof Error ? e.message : "Lookup failed." });
+      setResult({ records: [], error: safeErrorMessage(e, "The lookup could not be completed. Try again shortly.") });
     } finally {
       setLoading(false);
     }

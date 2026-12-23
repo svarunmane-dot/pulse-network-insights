@@ -1,3 +1,4 @@
+import { safeErrorMessage } from "@/lib/tcp-probe";
 import { createFileRoute } from "@tanstack/react-router";
 import ShareResult from "@/components/ShareResult";
 import { useServerFn } from "@tanstack/react-start";
@@ -52,7 +53,7 @@ function WhoisIpPage() {
       const res = await lookup({ data: { ip: ip.trim() } });
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lookup failed");
+      setError(safeErrorMessage(e, "The lookup could not be completed. Try again shortly."));
     } finally {
       setLoading(false);
     }

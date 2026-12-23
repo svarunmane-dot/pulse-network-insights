@@ -1,25 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-
-function isValidIPv4(ip: string): boolean {
-  const parts = ip.trim().split(".");
-  if (parts.length !== 4) return false;
-  return parts.every((p) => {
-    const n = parseInt(p, 10);
-    return String(n) === p && n >= 0 && n <= 255;
-  });
-}
-function isValidHostOrIp(s: string): boolean {
-  const v = s.trim();
-  if (!v || v.length > 253) return false;
-  if (isValidIPv4(v)) return true;
-  return /^[a-zA-Z0-9.-]+$/.test(v) && v.includes(".");
-}
+import { isValidHostOrIp } from "@/lib/tcp-probe";
 
 /**
- * Public, unauthenticated one-shot TCP probe used by the browser-side
- * session-only App Monitoring page. No persistence, no rate control
- * beyond a per-call 4s timeout — the client polls at most one monitor
- * per user per minute.
+ * Public, unauthenticated one-shot TCP check used by the browser-only App Monitoring
+ * page. Nothing is stored. "unknown" means the checker could not test the target and
+ * must never be shown as down.
  */
 export const probeTcp = createServerFn({ method: "POST" })
   .inputValidator((d: { host: string; port: number }) => {
@@ -31,12 +16,13 @@ export const probeTcp = createServerFn({ method: "POST" })
     return { host, port };
   })
   .handler(async ({ data }) => {
-    const { tcpProbe } = await import("@/lib/monitor-probe.server");
-    const r = await tcpProbe(data.host, data.port, 4000);
+    const { probeTcpTarget } = await import("@/lib/tcp-probe.server");
+    const r = await probeTcpTarget(data.host, data.port, 4000);
+    const status = r.state === "open" ? "up" : r.state === "closed" ? "down" : "unknown";
     return {
-      status: (r.ok ? "up" : "down") as "up" | "down",
-      latency_ms: r.ok ? r.ms ?? null : null,
-      error: r.ok ? null : r.error ?? "down",
+      status: status as "up" | "down" | "unknown",
+      latency_ms: r.state === "open" ? r.ms : null,
+      reason: r.reason,
       checked_at: new Date().toISOString(),
     };
   });

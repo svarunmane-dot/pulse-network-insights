@@ -35,7 +35,8 @@ export const Route = createFileRoute("/api/public/hooks/monitor-tick")({
           .select("id, host, port, last_status, probe_type")
           .eq("enabled", true);
         if (error) {
-          return Response.json({ ok: false, error: error.message }, { status: 500 });
+          console.error(`[monitor-tick] ${error.message}`);
+          return Response.json({ ok: false, error: "Could not load monitors" }, { status: 500 });
         }
 
         let checked = 0;
@@ -59,6 +60,8 @@ export const Route = createFileRoute("/api/public/hooks/monitor-tick")({
               err = up ? null : r.error ?? "down";
             } else {
               const r = await tcpProbe(m.host, m.port, 4000);
+              // The checker could not test this target: record nothing rather than a false outage.
+              if (r.inconclusive) return;
               status = r.ok ? "up" : "down";
               latency = r.ok ? r.ms ?? null : null;
               err = r.ok ? null : r.error ?? "down";

@@ -73,6 +73,8 @@ export const createMonitor = createServerFn({ method: "POST" })
       } else {
         const { tcpProbe } = await import("@/lib/monitor-probe.server");
         const r = await tcpProbe(row.host, row.port, 4000);
+        // The checker could not test this target: leave it pending rather than record an outage.
+        if (r.inconclusive) return row;
         status = r.ok ? "up" : "down";
         latency = r.ok ? r.ms ?? null : null;
         err = r.ok ? null : r.error ?? "down";
