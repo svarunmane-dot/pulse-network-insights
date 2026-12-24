@@ -303,7 +303,7 @@ const HEADER_NAV_GROUPS = [
       {
         to: "/app-monitoring",
         label: "App Monitoring",
-        description: "Watch website availability and response performance.",
+        description: "Check public TCP services while this page is open.",
       },
       {
         to: "/password-generator",

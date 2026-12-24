@@ -25,3 +25,9 @@ Current milestone:
 Planned later milestones:
 - Turn 3b: downloadable desktop app — on hold at the owner’s request
 - [x] Backup import/restore: validates exported JSON, previews counts, merges without overwriting or replaces with explicit confirmation. Verified in browser with a disposable account and live integration tests; Cloudflare deployment not performed.
+
+Current fixes:
+- [ ] Shared TCP checks: distinguish checker limitations from outages; confirm web fallback and non-web results.
+- [ ] App Monitoring: truthful browser-session scope, unknown checks never create outages, local history migration.
+- [ ] Remove raw runtime/proxy errors from public network tool results and align privacy wording.
+- [ ] Deployment and production re-test: waits for Cloudflare deployment; do not deploy without owner approval.

@@ -1760,7 +1760,7 @@ const TOOLS: {
     to: "/app-monitoring",
     icon: "📈",
     title: "Application Monitoring",
-    desc: "Free TCP uptime monitor with 1-minute checks, latency tracking and incident history. No sign-up needed.",
+    desc: "Browser-session TCP checker with latency and local history. Checks stop when the page closes; no email alerts.",
     cta: "Add a monitor",
   },
   {

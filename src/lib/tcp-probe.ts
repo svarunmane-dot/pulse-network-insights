@@ -123,6 +123,7 @@ export function classifyAddresses(addresses: string[] | null): TargetKind {
 export type ConnectOutcome =
   | { outcome: "open"; ms: number }
   | { outcome: "timeout" }
+  | { outcome: "refused" }
   | { outcome: "error" }
   | { outcome: "not_allowed" };
 
@@ -151,9 +152,9 @@ export async function probeClassified(
     if (r.outcome === "open") return result("open", "connected", r.ms);
     if (r.outcome === "timeout") return result("closed", "no_response");
     if (r.outcome === "not_allowed") return result("unknown", "port_not_testable");
-    // A failed connect to a confirmed public, non-Cloudflare address is a real refusal,
-    // but a web port still gets a second opinion before it is called closed.
-    refused = kind === "public";
+    // Only an explicit connection refusal can be called closed. Generic proxy/runtime
+    // failures remain unknown, even when DNS returned a public address.
+    refused = kind === "public" && r.outcome === "refused";
   }
 
   const scheme = WEB_PORTS[port];
@@ -176,6 +177,6 @@ export async function probeClassified(
 export function safeErrorMessage(e: unknown, fallback: string): string {
   const m = e instanceof Error ? e.message.trim() : "";
   if (!m || m.length > 140) return fallback;
-  if (/fetch|proxy|worker|cloudflare|https?\b|undefined|null|function|json|unexpected|server|network|socket|econn|typeerror|syntaxerror|abort|token|\bat\b .*:\d+|[{}<>]/i.test(m)) return fallback;
+  if (/resolves|non-routable|fetch|proxy|worker|cloudflare|https?\b|undefined|null|function|json|unexpected|server|network|socket|econn|typeerror|syntaxerror|abort|token|\bat\b .*:\d+|[{}<>]/i.test(m)) return fallback;
   return m;
 }

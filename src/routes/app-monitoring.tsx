@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyMonitorCheck, type MonitorState } from "@/lib/monitor-state";
+import { isValidHostOrIp, probeMessage } from "@/lib/tcp-probe";
+import { useServerFn } from "@tanstack/react-start";
 import { probeTcp } from "@/lib/monitor-public.functions";
 import { toolHead } from "@/lib/seo";
 
@@ -11,15 +14,15 @@ export const Route = createFileRoute("/app-monitoring")({
       name: "Application Monitoring",
       title: "App Monitoring — Free TCP Port Uptime Checker Online",
       description:
-        "Free, no-signup TCP port monitor. Check that any public host and port stays online with live latency tracking and incident history in your browser.",
+        "Free browser-session TCP checker with latency and local history. Checks stop when the page closes; no email alerts or continuous background monitoring.",
       faqs: [
         {
           q: "Is application monitoring really free?",
-          a: "Yes. Monitors run entirely from your browser session, require no account and store history locally so there is no cost or sign-up.",
+          a: "Yes. Your browser requests the checks while this page is active and saves history locally. Checks stop when the page closes or your computer sleeps. No account or email alerts are provided.",
         },
         {
           q: "What can I monitor?",
-          a: "Any public host and TCP port — for example a website on port 443, an SSH server on 22 or a game server on a custom port.",
+          a: "Public TCP services, such as a website on port 443 or SSH on 22. Some networks cannot be tested from our checker; these show Unknown, not Down. A TCP result does not prove an application is healthy.",
         },
       ],
     }),
@@ -32,23 +35,30 @@ type LocalMonitor = {
   host: string;
   port: number;
   createdAt: string;
-  lastStatus: "up" | "down" | null;
-  lastLatency: number | null;
-  lastCheckedAt: string | null;
-  lastError: string | null;
-  events: { at: string; from: "up" | "down" | null; to: "up" | "down"; error: string | null }[];
-};
+ } & MonitorState;
 
-const STORAGE_KEY = "pulse-speed:monitors:v1";
+// v1 recorded checker failures as outages and stored raw errors; keep the targets,
+// but discard those untrustworthy results during the one-time migration.
+const LEGACY_STORAGE_KEY = "pulse-speed:monitors:v1";
+const STORAGE_KEY = "pulse-speed:monitors:v2";
 const POLL_MS = 60_000;
 
 function loadMonitors(): LocalMonitor[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const legacy = !raw;
+    const parsed = JSON.parse(raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    const list: LocalMonitor[] = parsed.filter((m) => m && typeof m.id === 'string' &&
+      typeof m.host === 'string' && typeof m.label === 'string' && Number.isInteger(m.port))
+      .map((m) => legacy ? { ...m, lastStatus: null, lastConclusiveStatus: null, lastLatency: null,
+        lastCheckedAt: null, lastError: null, events: [] } : m);
+    if (legacy) {
+      saveMonitors(list);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+    return list;
   } catch {
     return [];
   }
@@ -62,6 +72,7 @@ function saveMonitors(list: LocalMonitor[]) {
 }
 
 function MonitoringPage() {
+  const check = useServerFn(probeTcp);
   const [monitors, setMonitors] = useState<LocalMonitor[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -70,6 +81,7 @@ function MonitoringPage() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stateRef = useRef<LocalMonitor[]>([]);
+  const inFlight = useRef(new Set<string>());
 
   useEffect(() => {
     const list = loadMonitors();
@@ -86,45 +98,20 @@ function MonitoringPage() {
   const probe = useCallback(
     async (id: string) => {
       const current = stateRef.current.find((m) => m.id === id);
-      if (!current) return;
+      if (!current || inFlight.current.has(id)) return;
+      inFlight.current.add(id);
       try {
-        const r = await probeTcp({ data: { host: current.host, port: current.port } });
-        const next = stateRef.current.map((m) => {
-          if (m.id !== id) return m;
-          const changed = m.lastStatus !== r.status;
-          const events =
-            changed && m.lastStatus !== null
-              ? [{ at: r.checked_at, from: m.lastStatus, to: r.status, error: r.error }, ...m.events].slice(0, 50)
-              : m.lastStatus === null
-                ? [{ at: r.checked_at, from: null, to: r.status, error: r.error }, ...m.events].slice(0, 50)
-                : m.events;
-          return {
-            ...m,
-            lastStatus: r.status,
-            lastLatency: r.latency_ms,
-            lastCheckedAt: r.checked_at,
-            lastError: r.error,
-            events,
-          };
-        });
-        persist(next);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "probe failed";
-        const next = stateRef.current.map((m) =>
-          m.id === id
-            ? {
-                ...m,
-                lastStatus: "down" as const,
-                lastLatency: null,
-                lastCheckedAt: new Date().toISOString(),
-                lastError: msg,
-              }
-            : m,
-        );
-        persist(next);
+        const r = await check({ data: { host: current.host, port: current.port } });
+        persist(stateRef.current.map((m) => m.id === id ? applyMonitorCheck(m, r) : m));
+      } catch {
+        persist(stateRef.current.map((m) => m.id === id ? applyMonitorCheck(m, {
+          status: "unknown", latency_ms: null, reason: "check_unavailable", checked_at: new Date().toISOString(),
+        }) : m));
+      } finally {
+        inFlight.current.delete(id);
       }
     },
-    [persist],
+    [persist, check],
   );
 
   // Poll every minute for every monitor while the tab is open.
@@ -141,7 +128,7 @@ function MonitoringPage() {
     setError(null);
     const p = parseInt(port, 10);
     if (!label.trim()) return setError("Label is required");
-    if (!host.trim()) return setError("Host is required");
+    if (!isValidHostOrIp(host.trim())) return setError("Enter a public IPv4 address or hostname, without https:// or a path.");
     if (!Number.isInteger(p) || p < 1 || p > 65535) return setError("Port must be 1–65535");
     const m: LocalMonitor = {
       id: crypto.randomUUID(),
@@ -184,8 +171,10 @@ function MonitoringPage() {
         </h1>
         <p style={{ color: "#8b94b0", maxWidth: 720, marginTop: 10, lineHeight: 1.6 }}>
           Free TCP port uptime checker — no account needed. Add any public host and
-          port, and Pulse Speed will probe it once a minute while this tab is open,
-          tracking status, latency, and state changes. Monitors live in your browser only.
+          port to track connections, latency, and state changes. Checks are requested about once
+          a minute while this page is active; hidden tabs may be delayed. Checks stop when
+          you close this page or your computer sleeps. This is a browser-session TCP checker,
+          not round-the-clock application monitoring. No email alerts are sent.
         </p>
       </header>
 
@@ -230,7 +219,7 @@ function MonitoringPage() {
       <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
         {monitors.length === 0 && (
           <div style={{ ...panel, textAlign: "center", color: "#8b94b0" }}>
-            No monitors yet. Add a host and port above to start checking it every minute.
+            No monitors yet. Add a host and port above to start checking it while this page is active.
           </div>
         )}
         {monitors.map((m) => (
@@ -247,7 +236,11 @@ function MonitoringPage() {
 
       <p style={{ marginTop: 28, color: "#6b7794", fontSize: 12 }}>
         Probes run from Pulse Speed's edge as a TCP handshake to the configured port,
-        triggered while this tab is open. Data never leaves your browser.
+        triggered by this page. Your host and port are sent to the checker for each request;
+        monitor labels and history are saved only in this browser. A web request is used
+        for supported web ports when a direct connection cannot be made, and its full response
+        time is labelled in the result. "Unknown" means the checker could not test the target —
+        it is not an outage and does not create an incident.
       </p>
     </Shell>
   );
@@ -275,7 +268,7 @@ function MonitorRow({
   onToggle: () => void;
 }) {
   const status = m.lastStatus;
-  const dot = status === "up" ? "#00D4AA" : status === "down" ? "#ff5470" : "#6b7794";
+  const dot = status === "up" ? "#00D4AA" : status === "down" ? "#ff5470" : status === "unknown" ? "#facc15" : "#6b7794";
   const statusLabel = status ? status.toUpperCase() : "PENDING";
   const latencyLabel = latencyQuality(m.lastLatency);
   return (
@@ -289,9 +282,9 @@ function MonitorRow({
           <div style={{ color: "#8b94b0", fontSize: 12, fontFamily: "DM Mono, monospace" }}>
             {m.host}:{m.port}
           </div>
-          {m.lastError && m.lastStatus === "down" && (
+          {m.lastError && (
             <div style={{ color: "#ffb4b4", fontSize: 11, marginTop: 2 }}>
-              TCP: {m.lastError}
+              {m.lastError}
             </div>
           )}
         </div>

@@ -51,7 +51,9 @@ async function loadConnect(): Promise<ProbeDeps["connect"]> {
       close();
       const message = e instanceof Error ? e.message : String(e);
       console.warn(`[tcp-probe] connect ${hostname}:${port} failed: ${message}`);
-      return /prohibited|not allowed|not permitted/i.test(message) ? { outcome: "not_allowed" } : { outcome: "error" };
+      if (/prohibited|not allowed|not permitted/i.test(message)) return { outcome: "not_allowed" };
+      if (/ECONNREFUSED|connection refused/i.test(message)) return { outcome: "refused" };
+      return { outcome: "error" };
     }
   };
 }
@@ -104,7 +106,8 @@ async function resolveAddresses(host: string): Promise<string[] | null> {
   for (const base of ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"]) {
     const [a, aaaa] = await Promise.all([dohQuery(base, host, "A"), dohQuery(base, host, "AAAA")]);
     if (a !== null && aaaa !== null) return [...a, ...aaaa];
-    if (a !== null && a.length > 0) return a;
+    // Do not approve a hostname unless both address families were checked.
+    // A partial lookup can hide a private destination or a protected edge address.
   }
   return null;
 }
