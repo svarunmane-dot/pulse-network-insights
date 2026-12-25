@@ -150,7 +150,9 @@ export async function probeClassified(
   if (kind !== "cloudflare" && deps.connect) {
     const r = await deps.connect(host, port, timeoutMs);
     if (r.outcome === "open") return result("open", "connected", r.ms);
-    if (r.outcome === "timeout") return result("closed", "no_response");
+    if (r.outcome === "timeout") return kind === "public"
+      ? result("closed", "no_response")
+      : result("unknown", "check_unavailable");
     if (r.outcome === "not_allowed") return result("unknown", "port_not_testable");
     // Only an explicit connection refusal can be called closed. Generic proxy/runtime
     // failures remain unknown, even when DNS returned a public address.

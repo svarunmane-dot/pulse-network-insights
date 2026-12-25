@@ -14,3 +14,5 @@
 - A license key is only a signed claim: redemption must go through the protected database function, which enforces account binding, single use, cancellation and end date.
 
 - Restore IPAM backups with one security-invoker database RPC using the authenticated caller; this makes replacement atomic and preserves owner RLS and access gates.
+
+- Keep TCP reachability classification in the shared probe module, with an explicit unknown outcome; infrastructure failures must never become outage events.

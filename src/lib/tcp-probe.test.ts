@@ -113,3 +113,8 @@ test('an explicit connection refusal can report closed', async () => {
   assert.equal((await probeClassified('public', 'example.com', 22, 4000,
     deps(async () => ({ outcome: 'refused' })))).state, 'closed');
 });
+
+test('a timeout with an unverified DNS result is inconclusive, not down', async () => {
+  assert.equal((await probeClassified('unclassified', 'example.com', 22, 4000,
+    deps(async () => ({ outcome: 'timeout' })))).state, 'unknown');
+});

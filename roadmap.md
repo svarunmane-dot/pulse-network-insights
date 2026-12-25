@@ -27,7 +27,8 @@ Planned later milestones:
 - [x] Backup import/restore: validates exported JSON, previews counts, merges without overwriting or replaces with explicit confirmation. Verified in browser with a disposable account and live integration tests; Cloudflare deployment not performed.
 
 Current fixes:
-- [ ] Shared TCP checks: distinguish checker limitations from outages; confirm web fallback and non-web results.
-- [ ] App Monitoring: truthful browser-session scope, unknown checks never create outages, local history migration.
-- [ ] Remove raw runtime/proxy errors from public network tool results and align privacy wording.
+- [x] Shared TCP checks: distinguish checker limitations from outages; confirm web fallback and non-web results.
+- [x] App Monitoring: truthful browser-session scope, unknown checks never create outages, local history migration.
+- [x] Remove raw runtime/proxy errors from public network tool results and align privacy wording.
 - [ ] Deployment and production re-test: waits for Cloudflare deployment; do not deploy without owner approval.
+- [ ] Legacy scheduled WAN checks: scheduler must send X-Probe-Secret with the existing PROBE_API_SECRET instead of a public key. New code refuses unauthenticated privileged calls; do not deploy the legacy checker until that private scheduler configuration is ready.

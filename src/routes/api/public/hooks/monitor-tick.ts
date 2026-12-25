@@ -7,9 +7,10 @@ export const Route = createFileRoute("/api/public/hooks/monitor-tick")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Light auth: require apikey header matches the project's anon key.
-        const expected = process.env.SUPABASE_PUBLISHABLE_KEY;
-        const got = request.headers.get("apikey");
+        // A publishable key is public and cannot authenticate a privileged job.
+        // The legacy scheduler must send this existing private probe credential.
+        const expected = process.env['PROBE_API_SECRET'];
+        const got = request.headers.get("x-probe-secret");
         if (!expected || got !== expected) {
           return new Response("Unauthorized", { status: 401 });
         }
@@ -54,7 +55,8 @@ export const Route = createFileRoute("/api/public/hooks/monitor-tick")({
               console.log(
                 `[monitor-tick] ICMP probe via tunnel host=${m.host} ok=${r.ok} status=${r.status ?? "-"} latency=${r.latency ?? "-"} error=${r.error ?? "-"}`,
               );
-              const up = r.ok && r.status === "UP";
+              if (!r.ok) return; // A failed checker is not evidence of a host outage.
+              const up = r.status === "UP";
               status = up ? "up" : "down";
               latency = up ? r.latency ?? null : null;
               err = up ? null : r.error ?? "down";

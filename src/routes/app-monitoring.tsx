@@ -283,7 +283,7 @@ function MonitorRow({
             {m.host}:{m.port}
           </div>
           {m.lastError && (
-            <div style={{ color: "#ffb4b4", fontSize: 11, marginTop: 2 }}>
+            <div style={{ color: status === "down" ? "#ffb4b4" : status === "unknown" ? "#facc15" : "#8b94b0", fontSize: 12, lineHeight: 1.6, marginTop: 4 }}>
               {m.lastError}
             </div>
           )}

@@ -66,7 +66,8 @@ export const createMonitor = createServerFn({ method: "POST" })
       if (data.probe_type === "icmp") {
         const { icmpPing } = await import("@/lib/tunnel.server");
         const r = await icmpPing(row.host, 6000);
-        const up = r.ok && r.status === "UP";
+        if (!r.ok) return row; // Do not record checker unavailability as an outage.
+        const up = r.status === "UP";
         status = up ? "up" : "down";
         latency = up ? r.latency ?? null : null;
         err = up ? null : r.error ?? "down";
